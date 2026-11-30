@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>The Last Lighthouse</title>
+<style>
+:root{
+  --ocean:#8ecae6; --ocean-deep:#5aa7c7; --sage:#a7c4a0; --sage-deep:#6f9464;
+  --lav:#cdb4db; --lav-deep:#7d6ba8; --cream:#fff8e7; --cream-2:#fdf3d8;
+  --ink:#3d405b; --ink-soft:#5a5e7d; --blush:#f2c6de; --gold:#e9c46a;
+  --panel:rgba(255,248,231,.96); --shadow:0 10px 30px rgba(61,64,91,.25);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#79b5d6;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink)}
+#app{position:fixed;inset:0;height:100dvh;width:100vw}
+canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;pointer-events:none;padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 10px) calc(env(safe-area-inset-bottom,0px) + 8px) calc(env(safe-area-inset-left,0px) + 10px);display:none}
+#hud.on{display:block}
+.chips{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:calc(env(safe-area-inset-left,0px) + 10px);display:flex;gap:6px;flex-wrap:wrap;max-width:62vw}
+.chip{background:var(--panel);border:2px solid var(--lav);border-radius:999px;padding:3px 10px 3px 7px;font-size:clamp(12px,2.6vw,15px);font-weight:700;display:flex;align-items:center;gap:5px;box-shadow:0 3px 8px rgba(61,64,91,.18)}
+.chip .ic{font-size:clamp(13px,3vw,16px)}
+#lh-wrap{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--lav);border-radius:14px;padding:5px 12px 7px;text-align:center;box-shadow:0 3px 8px rgba(61,64,91,.18);min-width:150px}
+#lh-wrap .t{font-size:clamp(10px,2.2vw,12px);font-weight:800;letter-spacing:.08em;color:var(--lav-deep)}
+#lh-pips{display:flex;gap:5px;justify-content:center;margin-top:3px}
+.pip{width:clamp(16px,4vw,22px);height:9px;border-radius:99px;background:#e5ddf0;border:1px solid var(--lav)}
+.pip.lit{background:linear-gradient(90deg,var(--gold),#ffe9a8);border-color:#d9a441;box-shadow:0 0 8px rgba(233,196,106,.8)}
+#energy-wrap{position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:calc(env(safe-area-inset-left,0px) + 10px);background:var(--panel);border:2px solid var(--lav);border-radius:999px;padding:4px 10px;display:flex;align-items:center;gap:7px;font-size:clamp(11px,2.4vw,13px);font-weight:700;box-shadow:0 3px 8px rgba(61,64,91,.18)}
+#energy-bar{width:clamp(70px,18vw,120px);height:10px;border-radius:99px;background:#e5ddf0;overflow:hidden}
+#energy-fill{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,var(--ocean),var(--lav));transition:width .25s}
+#energy-fill.low{background:linear-gradient(90deg,#e5989b,#e9c46a)}
+#quest-hint{position:absolute;top:calc(env(safe-area-inset-top,0px) + 92px);left:calc(env(safe-area-inset-left,0px) + 10px);max-width:min(66vw,340px);background:rgba(61,64,91,.82);color:var(--cream);border-radius:12px;padding:7px 11px;font-size:clamp(11px,2.5vw,13.5px);line-height:1.35;box-shadow:0 3px 8px rgba(61,64,91,.25)}
+#quest-hint b{color:var(--gold)}
+.hud-btns{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 10px);display:flex;gap:7px;pointer-events:auto}
+.hbtn{width:44px;height:44px;border-radius:14px;border:2px solid var(--lav);background:var(--panel);font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 8px rgba(61,64,91,.2)}
+.hbtn:active{transform:scale(.93)}
+#minimap{position:absolute;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 60px);width:clamp(76px,17vw,110px);height:auto;border-radius:12px;border:2px solid var(--lav);background:rgba(255,248,231,.9);box-shadow:0 3px 8px rgba(61,64,91,.2)}
+#zone-toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;width:92vw}
+#zone-toast .z{font-size:clamp(22px,6vw,38px);font-weight:900;color:#fff;text-shadow:0 2px 14px rgba(61,64,91,.65);letter-spacing:.04em}
+#zone-toast .s{font-size:clamp(12px,3vw,16px);color:var(--cream);text-shadow:0 1px 8px rgba(61,64,91,.7);font-weight:600}
+#toast-col{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 148px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;width:94vw;pointer-events:none}
+.toast{background:rgba(61,64,91,.9);color:var(--cream);border:2px solid var(--lav);padding:8px 16px;border-radius:999px;font-size:clamp(12px,3vw,15px);font-weight:700;box-shadow:var(--shadow);animation:tin .3s ease-out;text-align:center;max-width:94vw}
+.toast.gold{border-color:var(--gold);color:#ffe9a8}
+@keyframes tin{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
+#tutorial{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 132px);left:50%;transform:translateX(-50%);width:min(94vw,520px);background:var(--panel);border:2px solid var(--ocean-deep);border-radius:14px;padding:9px 14px;font-size:clamp(12.5px,3vw,15px);font-weight:600;text-align:center;box-shadow:var(--shadow);display:none}
+#tutorial .step{color:var(--ocean-deep);font-weight:900;font-size:.78em;letter-spacing:.08em;display:block;margin-bottom:2px}
+/* ---------- Touch controls ---------- */
+#touch-ui{position:absolute;inset:auto 0 0 0;display:none;pointer-events:none;padding:0 calc(env(safe-area-inset-right,0px) + 14px) calc(env(safe-area-inset-bottom,0px) + 16px) calc(env(safe-area-inset-left,0px) + 14px);justify-content:space-between;align-items:flex-end}
+body.touch #touch-ui.on{display:flex}
+#joy{pointer-events:auto;width:118px;height:118px;border-radius:50%;background:rgba(255,248,231,.35);border:2px solid rgba(255,255,255,.65);position:relative;touch-action:none;backdrop-filter:blur(2px)}
+#joy-knob{position:absolute;width:52px;height:52px;border-radius:50%;background:rgba(255,248,231,.92);border:2px solid var(--lav);left:33px;top:33px;box-shadow:0 4px 10px rgba(61,64,91,.3)}
+.tbtns{pointer-events:auto;display:flex;gap:12px;align-items:flex-end}
+.tbtn{width:64px;height:64px;border-radius:50%;border:2px solid var(--lav);background:rgba(255,248,231,.92);font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(61,64,91,.3);touch-action:none;user-select:none}
+.tbtn.small{width:52px;height:52px;font-size:20px}
+.tbtn:active{transform:scale(.92)}
+.tbtn.off{opacity:.38}
+/* ---------- Screens ---------- */
+.screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px calc(env(safe-area-inset-bottom,0px) + 14px);z-index:30}
+.screen.on{display:flex}
+.screen .card{background:var(--panel);border:3px solid var(--lav);border-radius:22px;box-shadow:var(--shadow);padding:clamp(16px,4vw,30px);width:min(94vw,560px);max-height:100%;overflow-y:auto;text-align:center}
+.screen h1{font-size:clamp(30px,8.5vw,54px);line-height:1.05;color:var(--ink);font-weight:900;letter-spacing:.01em}
+.screen h1 .lt{color:var(--ocean-deep)}
+.screen h2{font-size:clamp(20px,5.5vw,28px);margin-bottom:8px;color:var(--ink)}
+.tagline{color:var(--ink-soft);font-size:clamp(13px,3.4vw,16px);margin:8px 0 18px;line-height:1.45}
+.btn{display:block;width:100%;margin:8px 0;padding:13px 16px;border-radius:14px;border:2px solid var(--lav-deep);background:linear-gradient(180deg,#fff,#fdf3d8);color:var(--ink);font-size:clamp(15px,4vw,18px);font-weight:800;cursor:pointer;box-shadow:0 4px 0 var(--lav-deep);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--lav-deep)}
+.btn.primary{background:linear-gradient(180deg,var(--ocean),var(--ocean-deep));color:#fff;border-color:#3d7ea6;box-shadow:0 4px 0 #3d7ea6}
+.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.btn.small{display:inline-block;width:auto;padding:9px 18px;font-size:14px;margin:4px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.seg{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}
+.seg button{flex:1;padding:10px 4px;border-radius:11px;border:2px solid var(--lav);background:#fff;font-weight:800;color:var(--ink-soft);cursor:pointer;font-size:clamp(12px,3.2vw,15px)}
+.seg button.sel{background:var(--lav);color:#fff;border-color:var(--lav-deep)}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px dashed var(--lav);font-weight:700;font-size:clamp(13px,3.4vw,15.5px);text-align:left}
+.setrow .val{display:flex;align-items:center;gap:8px}
+input[type=range]{accent-color:var(--lav-deep);width:110px}
+.switch{width:52px;height:28px;border-radius:99px;background:#ddd3ee;border:2px solid var(--lav-deep);position:relative;cursor:pointer;flex:none}
+.switch::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:2px;left:3px;transition:left .15s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.switch.on{background:var(--sage)}
+.switch.on::after{left:25px}
+/* inventory / achievements lists */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px;margin:10px 0}
+.item{background:#fff;border:2px solid var(--lav);border-radius:14px;padding:10px 6px;font-size:12.5px;font-weight:700;line-height:1.3}
+.item .ic{font-size:26px;display:block;margin-bottom:4px}
+.item.locked{opacity:.45;filter:grayscale(.7)}
+.item .sub{display:block;font-weight:600;color:var(--ink-soft);font-size:11px;margin-top:2px}
+.qlist{text-align:left;margin:8px 0}
+.qrow{background:#fff;border:2px solid var(--lav);border-radius:12px;padding:9px 12px;margin:7px 0;font-size:clamp(12.5px,3.2vw,14.5px)}
+.qrow b{display:block}
+.qrow .qs{color:var(--ink-soft);font-weight:600;font-size:.92em}
+.qrow.done{opacity:.6}
+.qrow.done b::after{content:" ✓";color:var(--sage-deep)}
+.arow{display:flex;gap:10px;align-items:center;text-align:left;background:#fff;border:2px solid var(--lav);border-radius:12px;padding:8px 12px;margin:6px 0;font-size:clamp(12.5px,3.2vw,14.5px);font-weight:700}
+.arow .ic{font-size:22px}
+.arow.locked{opacity:.45;filter:grayscale(.8)}
+.arow .sub{display:block;font-weight:600;color:var(--ink-soft);font-size:.85em}
+.help{text-align:left;font-size:clamp(13px,3.4vw,15.5px);line-height:1.55}
+.help p{margin:7px 0}
+.help b{color:var(--lav-deep)}
+/* dialogue */
+#dialogue{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 128px);width:min(94vw,600px);background:var(--panel);border:3px solid var(--lav-deep);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px 12px;display:none;z-index:25}
+#dialogue.on{display:block}
+#dlg-name{font-weight:900;color:var(--lav-deep);font-size:clamp(13px,3.4vw,16px);letter-spacing:.03em}
+#dlg-text{font-size:clamp(14px,3.8vw,17px);line-height:1.45;margin:4px 0 8px;min-height:2.6em}
+#dlg-next{float:right}
+/* ending + fade */
+#ending{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,rgba(255,233,168,.28),rgba(61,64,91,.88) 75%);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+#ending.on{display:flex}
+#ending .card{background:var(--panel);border:3px solid var(--gold);border-radius:22px;box-shadow:var(--shadow);padding:clamp(18px,5vw,34px);width:min(94vw,540px);text-align:center;max-height:100%;overflow-y:auto}
+#ending h2{color:var(--ink)}
+.stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+.stat{background:#fff;border:2px solid var(--lav);border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px}
+.stat .n{display:block;font-size:20px;color:var(--lav-deep)}
+#fade{position:absolute;inset:0;background:#2e3350;opacity:0;pointer-events:none;transition:opacity .45s;z-index:20}
+.kbd{background:#fff;border:1.5px solid var(--lav-deep);border-bottom-width:3px;border-radius:6px;padding:0 6px;font-weight:800;font-size:.9em}
+@media (max-height:420px){ #quest-hint{display:none} #minimap{display:none} }
+@media (max-width:600px){
+  .chips{max-width:124px;gap:4px}
+  .chip{padding:2px 7px 2px 5px;font-size:11px}
+  .chip .ic{font-size:12px}
+  .hbtn{width:38px;height:38px;font-size:17px;border-radius:11px}
+  #lh-wrap{top:calc(env(safe-area-inset-top,0px) + 62px);min-width:150px;padding:4px 10px 6px}
+  #energy-wrap{top:calc(env(safe-area-inset-top,0px) + 112px)}
+  #quest-hint{top:calc(env(safe-area-inset-top,0px) + 148px);max-width:62vw}
+  #minimap{top:calc(env(safe-area-inset-top,0px) + 112px);width:72px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="chips">
+      <div class="chip"><span class="ic">✦</span><span id="c-shards">0</span></div>
+      <div class="chip"><span class="ic">🪵</span><span id="c-wood">0</span></div>
+      <div class="chip"><span class="ic">🪨</span><span id="c-stone">0</span></div>
+      <div class="chip"><span class="ic">🐚</span><span id="c-shells">0/5</span></div>
+    </div>
+    <div id="lh-wrap"><div class="t">🗼 LIGHTHOUSE</div><div id="lh-pips"><div class="pip"></div><div class="pip"></div><div class="pip"></div><div class="pip"></div></div></div>
+    <div id="energy-wrap">🏮<div id="energy-bar"><div id="energy-fill"></div></div><span id="energy-num">100</span></div>
+    <div id="quest-hint"></div>
+    <div class="hud-btns">
+      <div class="hbtn" id="btn-sound" title="Sound">🔊</div>
+      <div class="hbtn" id="btn-bag" title="Bag & quests">🎒</div>
+      <div class="hbtn" id="btn-pause" title="Pause">⏸</div>
+    </div>
+    <canvas id="minimap" width="136" height="104"></canvas>
+    <div id="zone-toast"><div class="z"></div><div class="s"></div></div>
+    <div id="toast-col"></div>
+    <div id="tutorial"><span class="step"></span><span class="txt"></span></div>
+  </div>
+
+  <div id="touch-ui">
+    <div id="joy"><div id="joy-knob"></div></div>
+    <div class="tbtns">
+      <div class="tbtn small off" id="btn-dash" title="Dash">💨</div>
+      <div class="tbtn" id="btn-interact" title="Interact">✦</div>
+    </div>
+  </div>
+
+  <div id="dialogue">
+    <div id="dlg-name">???</div>
+    <div id="dlg-text"></div>
+    <button class="btn small primary" id="dlg-next">Next ▸</button>
+    <div style="clear:both"></div>
+  </div>
+
+  <div class="screen" id="screen-title">
+    <div class="card">
+      <div style="font-size:clamp(38px,10vw,58px)">🗼</div>
+      <h1>THE LAST<br><span class="lt">LIGHTHOUSE</span></h1>
+      <p class="tagline">The island's light has gone out. Explore six pastel shores, gather light, solve the island's puzzles — and relight the Last Lighthouse.</p>
+      <button class="btn primary" id="btn-continue">▶ Continue</button>
+      <button class="btn" id="btn-new">✦ New Game</button>
+      <button class="btn" id="btn-ach">🏆 Achievements</button>
+      <button class="btn" id="btn-how">📖 How to Play</button>
+      <button class="btn" id="btn-settings">⚙️ Settings</button>
+      <p style="margin-top:10px;font-size:12px;color:var(--ink-soft);font-weight:600">Progress saves automatically in this browser.</p>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-settings">
+    <div class="card">
+      <h2>⚙️ Settings</h2>
+      <div class="setrow"><span>Graphics quality</span></div>
+      <div class="seg" id="seg-gfx">
+        <button data-g="low">Low</button><button data-g="med">Medium</button><button data-g="high">High</button>
+      </div>
+      <div class="setrow"><span>Music</span><div class="val"><div class="switch" id="sw-music"></div></div></div>
+      <div class="setrow"><span>Sound effects</span><div class="val"><input type="range" id="rg-sfx" min="0" max="100" value="80"></div></div>
+      <div class="setrow"><span>Mute all</span><div class="val"><div class="switch" id="sw-mute"></div></div></div>
+      <div class="setrow"><span>Minimap</span><div class="val"><div class="switch" id="sw-map"></div></div></div>
+      <button class="btn primary" id="btn-settings-back">✓ Done</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-how">
+    <div class="card">
+      <h2>📖 How to Play</h2>
+      <div class="help">
+        <p><b>Goal:</b> restore the lighthouse in 4 stages — Foundation, Lens, Crystal, Grand Flame — by exploring the island and helping its Keeper.</p>
+        <p><b>Move:</b> <span class="kbd">W A S D</span> / arrows, or the joystick. <b>Interact:</b> <span class="kbd">E</span> or the ✦ button. <b>Dash:</b> <span class="kbd">Shift</span> (once you find the Swift Boots).</p>
+        <p><b>Resources:</b> ✦ light shards, 🪵 driftwood and 🪨 stone are spent on repairs and offerings. Watch your 🏮 lantern energy in dark places — refill it at light wells or catch fireflies.</p>
+        <p><b>Dark zones</b> drain lantern energy. If it runs out, the dark gently pushes you back to the entrance — no game over, just lost time.</p>
+        <p><b>Quests & bag:</b> press <span class="kbd">I</span> or 🎒 to see your quests, upgrades and collectibles. Follow the hint under your energy bar.</p>
+      </div>
+      <button class="btn primary" id="btn-how-back">✓ Got it</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-ach">
+    <div class="card">
+      <h2>🏆 Achievements</h2>
+      <div id="ach-list"></div>
+      <button class="btn primary" id="btn-ach-back">✓ Done</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-bag">
+    <div class="card">
+      <h2>🎒 Bag & Quests</h2>
+      <div class="qlist" id="quest-list"></div>
+      <h2 style="font-size:clamp(16px,4.5vw,21px);margin-top:10px">Upgrades & Abilities</h2>
+      <div class="grid" id="inv-grid"></div>
+      <button class="btn primary" id="btn-bag-back">✓ Close</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-pause">
+    <div class="card">
+      <h2>⏸ Paused</h2>
+      <p class="tagline" id="pause-stats"></p>
+      <button class="btn primary" id="btn-resume">▶ Resume</button>
+      <button class="btn" id="btn-pause-how">📖 How to Play</button>
+      <button class="btn" id="btn-pause-settings">⚙️ Settings</button>
+      <button class="btn" id="btn-quit">🏠 Save & Title</button>
+    </div>
+  </div>
+
+  <div id="ending">
+    <div class="card">
+      <div style="font-size:44px">🗼✨</div>
+      <h2>The Light Returns</h2>
+      <p class="tagline" id="ending-text">The Grand Flame roars to life. A great beam sweeps the pastel sea, gulls cry out over the shore, and somewhere below, Keeper Wren is smiling. The island remembers its light — because you carried it, shard by shard.</p>
+      <div class="stats" id="ending-stats"></div>
+      <button class="btn primary" id="btn-ending-continue">🌅 Keep Exploring</button>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+</div>
+<script>
+"use strict";
+/* ================= THE LAST LIGHTHOUSE — a pastel island adventure ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const dist2=(x1,y1,x2,y2)=>{const dx=x2-x1,dy=y2-y1;return dx*dx+dy*dy};
+/* seeded rng — the island is the same on every visit */
+function mulberry(seed){let t=seed>>>0;return function(){t+=0x6D2B79F5;let r=Math.imul(t^t>>>15,1|t);r^=r+Math.imul(r^r>>>7,61|r);return((r^r>>>14)>>>0)/4294967296}}
+const rng=mulberry(20261130);
+const TILE=48, MW=68, MH=52, WW=MW*TILE, WH=MH*TILE;
+
+/* ---------------- settings & save ---------------- */
+const SET_KEY="last_lighthouse_settings_v1", SAVE_KEY="last_lighthouse_save_v1";
+const settings=Object.assign({gfx:"high",music:true,sfx:80,mute:false,map:true},JSON.parse(localStorage.getItem(SET_KEY)||"{}"));
+if(!["low","med","high"].includes(settings.gfx))settings.gfx="high";
+function saveSettings(){localStorage.setItem(SET_KEY,JSON.stringify(settings))}
+function hasSave(){try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false}}
+
+/* ---------------- audio (Web Audio, all synthesized) ---------------- */
+const AudioSys={
+  ctx:null,master:null,musicGain:null,started:false,
+  init(){ if(this.ctx)return; const C=window.AudioContext||window.webkitAudioContext; if(!C)return;
+    this.ctx=new C(); this.master=this.ctx.createGain(); this.master.gain.value=settings.mute?0:1; this.master.connect(this.ctx.destination);
+    this.musicGain=this.ctx.createGain(); this.musicGain.gain.value=0.16; this.musicGain.connect(this.master); this.started=true; this.ambient(); },
+  resume(){ if(this.ctx&&this.ctx.state==="suspended")this.ctx.resume(); },
+  setMute(m){ if(this.master)this.master.gain.value=m?0:1; },
+  pan(x){ if(!this.ctx)return 0; return clamp(x, -1, 1); },
+  tone(freq,dur,type,vol,pan,slideTo,delay){ if(!this.ctx||settings.mute)return; const t0=this.ctx.currentTime+(delay||0);
+    const o=this.ctx.createOscillator(),g=this.ctx.createGain(),p=this.ctx.createStereoPanner?this.ctx.createStereoPanner():null;
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t0); if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol*(settings.sfx/100),t0+0.015); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    if(p){p.pan.value=clamp(pan||0,-1,1); o.connect(g); g.connect(p); p.connect(this.master);} else {o.connect(g); g.connect(this.master);}
+    o.start(t0); o.stop(t0+dur+0.05); },
+  sfx(name,pan){ if(!this.ctx)return; pan=pan||0; const v=1;
+    switch(name){
+      case "pickup": this.tone(880,.12,"sine",.25*v,pan,1320); this.tone(1320,.18,"sine",.18*v,pan,1760,.05); break;
+      case "wood": this.tone(180,.09,"square",.16*v,pan,120); break;
+      case "stone": this.tone(240,.08,"square",.15*v,pan,160); this.tone(320,.06,"square",.1*v,pan,0,.04); break;
+      case "click": this.tone(660,.05,"sine",.15*v,pan); break;
+      case "open": this.tone(520,.12,"triangle",.2*v,pan,780); this.tone(780,.16,"triangle",.16*v,pan,1040,.07); break;
+      case "quest": [523,659,784,1046].forEach((f,i)=>this.tone(f,.22,"triangle",.2*v,pan,0,i*.09)); break;
+      case "ach": [784,988,1175].forEach((f,i)=>this.tone(f,.25,"sine",.2*v,pan,0,i*.08)); break;
+      case "splash": this.tone(300,.15,"sine",.12*v,pan,90); break;
+      case "push": this.tone(90,.16,"sawtooth",.1*v,pan,60); break;
+      case "dash": this.tone(500,.16,"sine",.12*v,pan,980); break;
+      case "flame": this.tone(196,.5,"triangle",.2*v,pan,392); this.tone(392,.6,"sine",.15*v,pan,784,.12); break;
+      case "well": [392,523,659].forEach((f,i)=>this.tone(f,.3,"sine",.16*v,pan,0,i*.07)); break;
+      case "deny": this.tone(220,.14,"square",.12*v,pan,180); break;
+      case "step": this.tone(140+Math.random()*40,.05,"sine",.05*v,pan,90); break;
+    } },
+  ambient(){ if(!this.ctx||!settings.music)return; const c=this.ctx;
+    const notes=[261.6,329.6,392,493.9]; let i=0;
+    const play=()=>{ if(!settings.music||settings.mute)return; const f=notes[i%notes.length]; i++;
+      const o=c.createOscillator(),g=c.createGain(); o.type="sine"; o.frequency.value=f/2;
+      const t=c.currentTime; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(.05,t+1.6); g.gain.linearRampToValueAtTime(0.0001,t+3.8);
+      o.connect(g); g.connect(this.musicGain); o.start(t); o.stop(t+4);
+      const o2=c.createOscillator(),g2=c.createGain(); o2.type="triangle"; o2.frequency.value=f;
+      g2.gain.setValueAtTime(0.0001,t); g2.gain.linearRampToValueAtTime(.018,t+1.8); g2.gain.linearRampToValueAtTime(0.0001,t+3.8);
+      o2.connect(g2); g2.connect(this.musicGain); o2.start(t); o2.stop(t+4);
+      this._ambT=setTimeout(play,3400); };
+    play(); },
+  stopAmbient(){ if(this._ambT)clearTimeout(this._ambT); }
+};
+window.addEventListener("pointerdown",()=>{AudioSys.init();AudioSys.resume()},{once:false});
+window.addEventListener("keydown",()=>{AudioSys.init();AudioSys.resume()},{once:true});
+
+/* ---------------- input ---------------- */
+const keys={};
+let joyVec={x:0,y:0}, joyActive=false, interactQueued=false, dashQueued=false;
+window.addEventListener("keydown",e=>{
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
+  keys[e.key.toLowerCase()]=true;
+  if(e.key==="e"||e.key==="E"||e.key===" ")interactQueued=true;
+  if(e.key==="Shift")dashQueued=true;
+});
+window.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+(function(){
+  const joy=$("joy"),knob=$("joy-knob"); let pid=null;
+  const setKnob=(dx,dy)=>{knob.style.left=(33+dx*30)+"px";knob.style.top=(33+dy*30)+"px"};
+  joy.addEventListener("pointerdown",e=>{pid=e.pointerId;joy.setPointerCapture(pid);joyActive=true;move(e)});
+  joy.addEventListener("pointermove",e=>{if(e.pointerId===pid)move(e)});
+  const end=e=>{if(e.pointerId===pid){pid=null;joyActive=false;joyVec={x:0,y:0};setKnob(0,0)}};
+  joy.addEventListener("pointerup",end); joy.addEventListener("pointercancel",end);
+  function move(e){const r=joy.getBoundingClientRect();let dx=(e.clientX-(r.left+r.width/2))/(r.width/2),dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+    const m=Math.hypot(dx,dy); if(m>1){dx/=m;dy/=m} if(m<0.14){dx=0;dy=0} joyVec={x:dx,y:dy}; setKnob(dx,dy);}
+  const bi=$("btn-interact"),bd=$("btn-dash");
+  bi.addEventListener("pointerdown",e=>{e.preventDefault();interactQueued=true});
+  bd.addEventListener("pointerdown",e=>{e.preventDefault();dashQueued=true});
+  if(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches)document.body.classList.add("touch");
+  window.addEventListener("touchstart",()=>document.body.classList.add("touch"),{once:true});
+})();
+function inputVec(){
+  let x=0,y=0;
+  if(keys["a"]||keys["arrowleft"])x-=1; if(keys["d"]||keys["arrowright"])x+=1;
+  if(keys["w"]||keys["arrowup"])y-=1; if(keys["s"]||keys["arrowdown"])y+=1;
+  if(x||y){const m=Math.hypot(x,y);return{x:x/m,y:y/m}}
+  return joyVec;
+}
+</script>
+<script>
+/* ---------------- world generation (deterministic) ---------------- */
+const T={WATER:0,SAND:1,GRASS:2,FOREST:3,ROCKF:4,BRIDGE:5,GROTTO:6,WALL:7,TREE:8,ROCK:9,CHASM:10};
+const map=new Uint8Array(MW*MH);
+const tileAt=(x,y)=>(x<0||y<0||x>=MW||y>=MH)?T.WATER:map[y*MW+x];
+function setT(x,y,v){if(x>=0&&y>=0&&x<MW&&y<MH)map[y*MW+x]=v}
+(function buildIsland(){
+  // island silhouette: wobbled superellipse
+  const cx=34,cy=27,rx=31,ry=23.5, wob=[];
+  for(let i=0;i<64;i++)wob.push(1+(rng()-0.5)*0.13);
+  const rad=a=>wob[Math.floor(((a+Math.PI)/(2*Math.PI))*64)%64];
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+    const dx=(x-cx)/rx, dy=(y-cy)/ry, d=Math.pow(Math.pow(Math.abs(dx),2.6)+Math.pow(Math.abs(dy),2.6),1/2.6);
+    const rr=rad(Math.atan2(dy,dx));
+    if(d<rr-0.055)setT(x,y,T.GRASS); else if(d<rr+0.01)setT(x,y,T.SAND); else setT(x,y,T.WATER);
+  }
+  // lighthouse peninsula (north centre) + channel
+  for(let y=2;y<=11;y++)for(let x=28;x<=40;x++) if(tileAt(x,y)===T.WATER)setT(x,y,y<=3?T.SAND:T.GRASS);
+  for(let y=12;y<=15;y++)for(let x=29;x<=39;x++)setT(x,y,T.WATER);
+  setT(33,13,T.WATER);setT(34,13,T.WATER);
+  // moat ring: the point is a true island — the bridge is the only way across
+  for(let y=1;y<=15;y++)for(let x=26;x<=42;x++){ if(x>=28&&x<=40&&y>=2&&y<=11)continue; setT(x,y,T.WATER) }
+  // meadow pond
+  for(let y=30;y<=32;y++)for(let x=14;x<=17;x++)setT(x,y,T.WATER);
+  setT(14,30,T.SAND);setT(17,32,T.SAND);
+  // forest floor (north-west)
+  for(let y=4;y<=21;y++)for(let x=4;x<=27;x++)if(tileAt(x,y)===T.GRASS)setT(x,y,T.FOREST);
+  // cliffs floor (north-east)
+  for(let y=4;y<=20;y++)for(let x=42;x<=64;x++)if(tileAt(x,y)===T.GRASS||tileAt(x,y)===T.SAND)setT(x,y,T.ROCKF);
+  // cliff rim walls on the island edge
+  for(let y=3;y<=21;y++)for(let x=41;x<=65;x++){const t=tileAt(x,y);if((t===T.WATER||t===T.SAND)&&(x>=42))setT(x,y,T.WALL)}
+  // the summit plateau is solid shelf — the crystal altar needs real ground
+  for(let y=4;y<=8;y++)for(let x=46;x<=62;x++)setT(x,y,T.ROCKF);
+  // chasm (wind gap) across the whole cliff path — no walking around it
+  for(let x=42;x<=64;x++){setT(x,9,T.CHASM);setT(x,10,T.CHASM)}
+  // grotto (east cave): walls + dark floor
+  for(let y=23;y<=41;y++)for(let x=44;x<=64;x++){
+    const edge=(x===44||x===64||y===23||y===41);
+    if(edge)setT(x,y,T.WALL); else setT(x,y,T.GROTTO);
+  }
+  setT(44,32,T.GROTTO); // entrance (gate object guards it)
+  for(const [px,py] of [[50,28],[50,29],[57,33],[57,34],[52,38],[61,29]])setT(px,py,T.WALL); // pillars
+  // scatter trees & rocks (never on special floors)
+  for(let y=2;y<MH-2;y++)for(let x=2;x<MW-2;x++){
+    const t=tileAt(x,y), r=rng();
+    if(t===T.FOREST&&r<0.17)setT(x,y,T.TREE);
+    else if(t===T.GRASS&&r<0.045)setT(x,y,T.TREE);
+    else if(t===T.ROCKF&&r<0.07)setT(x,y,T.ROCK);
+    else if(t===T.GRASS&&r>0.985)setT(x,y,T.ROCK);
+  }
+  // clearings around key spots so nothing important is buried
+  const clear=(x,y)=>{const t=tileAt(x,y);if(t===T.TREE||t===T.ROCK)setT(x,y,(y<=21&&x<=27)?T.FOREST:(y<=20&&x>=42)?T.ROCKF:T.GRASS)};
+  const clearR=(x,y,r)=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)clear(x+i,y+j)};
+  [[34,47],[31,45],[37,45],[34,44],[18,30],[12,28],[22,26],[18,34],[10,10],[39,29],[42,33],[57,5],[60,27],[50,36],[31,8],[34,6],[52,12],[42,32],[26,12],[16,33],[34,16],[44,32],[45,6],[12,46],[10,24],[8,8],[61,37],[36,7],[20,30],[34,27],[57,12],[34,3],[38,6],[34,9],[30,6],[40,31]].forEach(([x,y])=>clearR(x,y,1));
+  // the whole push corridor stays clear: block (39,29) -> plate (42,33)
+  for(let y=28;y<=34;y++)for(let x=38;x<=43;x++)clear(x,y);
+})();
+/* zones */
+function zoneAt(tx,ty){
+  const t=tileAt(tx,ty); if(t===T.WATER)return{id:"sea",name:"The Pastel Sea",sub:"",dark:0};
+  if(tx>=28&&tx<=40&&ty<=15)return{id:"lighthouse",name:"Lighthouse Point",sub:"Where the light sleeps",dark:0};
+  if(tx>=43&&ty>=23&&ty<=41)return{id:"grotto",name:"Tidepool Grotto",sub:"Dark, dripping, dreaming",dark:0.82};
+  if(tx>=42&&ty<=21)return{id:"cliffs",name:"Stonequarry Cliffs",sub:"Wind and old stone",dark:0};
+  if(tx<=27&&ty<=21)return{id:"forest",name:"Whisperwood",sub:"The trees keep the shade",dark:0.38};
+  if(tx<=31&&ty>=22&&ty<=39)return{id:"meadow",name:"Clover Meadow",sub:"Soft grass, softer light",dark:0};
+  return{id:"shore",name:"Arrival Shore",sub:"Where your boat came in",dark:0};
+}
+/* ---------------- interactables & objects ---------------- */
+let objects=[];
+function obj(type,x,y,extra){const o=Object.assign({id:type+"_"+x+"_"+y,type,x:x*TILE+24,y:y*TILE+24,tx:x,ty:y,taken:false},extra||{});objects.push(o);return o}
+/* place(): like obj(), but if the target tile is water/wall/chasm it relocates to the
+   nearest usable tile, and it clears any scattered tree/rock off its tile. */
+function floorFor(tx,ty){ const z=zoneAt(tx,ty).id; return z==="forest"?T.FOREST:z==="cliffs"?T.ROCKF:z==="grotto"?T.GROTTO:T.GRASS }
+function place(type,x,y,extra){
+  const bad=(tx,ty)=>{ const t=tileAt(tx,ty); return t===T.WATER||t===T.WALL||t===T.CHASM };
+  if(bad(x,y)){ let done=false;
+    for(let r=1;r<=6&&!done;r++)for(let j=-r;j<=r&&!done;j++)for(let i=-r;i<=r;i++){
+      if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;
+      if(!bad(x+i,y+j)){ x+=i; y+=j; done=true; break } } }
+  const t=tileAt(x,y); if(t===T.TREE||t===T.ROCK)setT(x,y,floorFor(x,y));
+  return obj(type,x,y,extra);
+}
+function buildObjects(){
+  objects=[];
+  // resources — driftwood along shores
+  [[8,45],[15,48],[22,44],[28,49],[41,46],[48,44],[55,47],[60,43],[19,39],[44,22]].forEach(([x,y])=>place("wood",x,y));
+  // loose stone (20 placed; a full restoration needs 14)
+  [[25,36],[29,33],[44,19],[47,18],[45,20],[58,18],[62,15],[50,21],[24,24],[33,38],[52,22],[46,22],[59,22],[63,8],[20,36],[30,24],[46,17],[55,19],[36,40],[15,44]].forEach(([x,y])=>place("stone",x,y));
+  // light shards — the island's scattered light
+  const shardSpots=[[34,42],[30,40],[26,43],[38,41],[20,44],[12,42],[46,40],[52,43],[58,40],[63,38],[16,36],[24,30],[28,26],[10,33],[8,26],[21,23],[30,29],[36,33],[40,28],[44,30],[40,36],[14,20],[20,14],[24,8],[10,16],[6,12],[18,6],[44,14],[48,8],[62,12],[56,16],[46,6],[30,10],[36,4],[32,20],[26,18],[50,30],[55,26],[59,39],[47,35],[53,32],[36,24],[22,38],[60,44]];
+  shardSpots.forEach(([x,y])=>place("shard",x,y));
+  // memory shells — one per zone
+  place("shell",12,46,{zone:"shore"}); place("shell",10,24,{zone:"meadow"}); place("shell",8,8,{zone:"forest"});
+  place("shell",45,6,{zone:"cliffs"}); place("shell",61,37,{zone:"grotto"});
+  // light wells
+  place("well",37,45); place("well",20,30); place("well",31,8);
+  // npcs & signs
+  place("npc",31,45,{who:"keeper",spot:"shore"});
+  place("npc",36,7,{who:"keeper",spot:"light",hidden:true});
+  place("npc",16,33,{who:"temo"});
+  place("sign",34,44,{text:"“Welcome to the Isle of the Last Light. The lighthouse went dark a year ago today. The Keeper waits by the campfire.”"});
+  place("sign",26,12,{text:"“Whisperwood — the shade drinks lantern light. Keep your energy high, traveller.”"});
+  place("sign",42,32,{text:"“Tidepool Grotto. Something heavy sealed this door long ago… a stone, rolled true, might open it.”"});
+  place("sign",52,12,{text:"“The Wind Gap. Even the cliffs hold their breath here. DASH across — if your boots are swift.”"});
+  place("sign",36,17,{text:"“Lighthouse Point. The old bridge is broken. Driftwood and patience mend all things.”"});
+  // meadow braziers + boots chest
+  place("brazier",12,28,{puzzle:"meadow"}); place("brazier",22,26,{puzzle:"meadow"}); place("brazier",18,34,{puzzle:"meadow"});
+  place("chest",18,30,{gives:"boots",sealed:true});
+  // forest shrine (energy vessel)
+  place("shrine",10,10);
+  // quarry push-stone + plate (west of the grotto gate) + gate
+  obj("stoneblock",39,29);
+  obj("plate",42,33);
+  obj("gate",44,32);
+  // grotto treasures
+  place("lens",60,27);
+  place("chest",50,36,{gives:"magnet",sealed:false});
+  // cliffs crystal altar
+  place("crystal",57,5);
+  // lighthouse door + flame braziers (N/E/S/W of the tower)
+  obj("lhdoor",34,6);
+  place("brazier",34,3,{puzzle:"flame",ord:0}); place("brazier",38,6,{puzzle:"flame",ord:1});
+  place("brazier",34,9,{puzzle:"flame",ord:2}); place("brazier",30,6,{puzzle:"flame",ord:3});
+  // bridge repair spot
+  obj("bridge",34,16);
+}
+function solidTile(tx,ty,dashing){
+  if(tx<0||ty<0||tx>=MW||ty>=MH)return true;
+  const t=tileAt(tx,ty);
+  if(t===T.WATER)return !(tx>=33&&tx<=34&&ty>=12&&ty<=15&&G&&G.bridge);
+  if(t===T.WALL||t===T.TREE||t===T.ROCK)return true;
+  if(t===T.CHASM)return !dashing;
+  return false;
+}
+function solidAtPx(px,py,dashing){
+  const tx=Math.floor(px/TILE), ty=Math.floor(py/TILE);
+  if(solidTile(tx,ty,dashing))return true;
+  for(const o of objects){
+    if(o.taken)continue;
+    if(o.type==="stoneblock"&&Math.abs(o.x-px)<30&&Math.abs(o.y-py)<30)return "block";
+    if(o.type==="gate"&&!G.gateOpen&&o.tx===tx&&o.ty===ty)return true;
+    if(o.type==="lhdoor"&&o.tx===tx&&o.ty===ty)return true;
+    if((o.type==="npc"||o.type==="chest"||o.type==="shrine"||o.type==="lens"||o.type==="crystal")&&Math.abs(o.x-px)<26&&Math.abs(o.y-py)<26)return true;
+  }
+  return false;
+}
+</script>
+<script>
+/* ---------------- game state ---------------- */
+const QUESTS=[
+ {id:"meet",t:"Meet the Keeper",hint:"Talk to <b>Keeper Wren</b> 🏮 by the campfire on Arrival Shore."},
+ {id:"bridge",t:"Mend the Bridge",hint:"Gather <b>6 driftwood</b> 🪵 from the beaches, then repair the broken bridge (north shore)."},
+ {id:"foundation",t:"Raise the Foundation",hint:"Bring <b>8 stone</b> 🪨 to the lighthouse door on Lighthouse Point."},
+ {id:"gloves",t:"The Keeper's Gift",hint:"Speak with <b>Keeper Wren</b> at Lighthouse Point."},
+ {id:"grotto",t:"Open the Tidepool Grotto",hint:"Use the Stone Gloves: push the heavy stone onto the brass plate by the grotto gate."},
+ {id:"lens",t:"Recover the Lens",hint:"Find the <b>Lens</b> deep in the Grotto, then install it at the lighthouse door (offering: 10 ✦)."},
+ {id:"crystal",t:"Claim the Crystal",hint:"Dash across the Wind Gap in the cliffs, take the <b>Crystal</b>, install it at the door (offering: 6 🪨)."},
+ {id:"flame",t:"The Grand Flame",hint:"Light the four flame bowls in order — <b>North, East, South, West</b> — then offer <b>20 ✦</b> at the door."},
+ {id:"done",t:"The Light Returns",hint:"The lighthouse shines again. The whole island is yours to wander. 🌅"}
+];
+const UPGS=[
+ {id:"lantern",ic:"🏮",name:"Keeper's Lantern",desc:"Lights the dark places of the island"},
+ {id:"boots",ic:"🥾",name:"Swift Boots",desc:"Dash with Shift or the 💨 button"},
+ {id:"gloves",ic:"🧤",name:"Stone Gloves",desc:"Push heavy stones onto plates"},
+ {id:"vessel",ic:"🔋",name:"Energy Vessel",desc:"+50 maximum lantern energy"},
+ {id:"magnet",ic:"🧲",name:"Light Magnet",desc:"Loose shards drift toward you"},
+ {id:"lensLook",ic:"🔎",name:"Lens of Clarity",desc:"Memory Shells shimmer, even from afar"}
+];
+const ACHS=[
+ {id:"first",ic:"✦",name:"First Light",desc:"Collect your first light shard"},
+ {id:"shards40",ic:"🌟",name:"Shard Keeper",desc:"Collect 40 light shards in total"},
+ {id:"zones",ic:"🧭",name:"Island Walker",desc:"Visit all six zones of the island"},
+ {id:"shells",ic:"🐚",name:"Shell Listener",desc:"Find all 5 Memory Shells"},
+ {id:"puzzles",ic:"🧩",name:"Puzzle Solver",desc:"Solve the braziers, the stone plate, and the flame order"},
+ {id:"stage2",ic:"🔆",name:"Halfway to Dawn",desc:"Restore the lighthouse to stage 2"},
+ {id:"ending",ic:"🗼",name:"The Last Light",desc:"Relight the Grand Flame"},
+ {id:"wells",ic:"💧",name:"Well Rested",desc:"Drink from the light wells 5 times"}
+];
+const SHELL_LORE={
+ shore:"Shell of the Shore: “We arrived with the morning tide, and the light was already waiting for us.”",
+ meadow:"Shell of the Meadow: “The keeper's daughter planted clover so the bees would always find home.”",
+ forest:"Shell of the Wood: “The trees lean toward the tower, even now. Especially now.”",
+ cliffs:"Shell of the Cliffs: “Stone remembers every storm. Light remembers every keeper.”",
+ grotto:"Shell of the Deep: “What the sea hides, it hides for a reason. What it returns, it returns with love.”"
+};
+let G=null, gameState="title", cam={x:0,y:0}, timeNow=0;
+function freshState(){
+  return {px:34*TILE+24,py:46*TILE+24,face:1,shards:0,wood:0,stone:0,shells:0,energy:100,maxEnergy:100,
+    upg:{lantern:false,boots:false,gloves:false,vessel:false,magnet:false,lensLook:false},
+    bridge:false,gateOpen:false,stage:0,qs:0,lensTaken:false,crystalTaken:false,flameStep:0,flameDone:false,
+    lit:{},opened:{},ach:{},zones:{shore:1},tut:0,playTime:0,ended:false,dashT:0,dashCD:0,moved:0,
+    stats:{shardsGot:0,dashes:0,wells:0,talks:0,pushes:0},lastSafe:{x:34*TILE+24,y:46*TILE+24},puzzles:{brazier:false,stone:false,flame:false}};
+}
+function saveGame(){ if(!G)return; const data={G,objs:objects.map(o=>({id:o.id,taken:o.taken,lit:o.lit,open:o.open,x:o.x,y:o.y}))};
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(data))}catch(e){} }
+function loadGame(){ try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)); if(!d)return false;
+    G=Object.assign(freshState(),d.G); G.upg=Object.assign(freshState().upg,d.G.upg); buildObjects();
+    const byId={}; objects.forEach(o=>byId[o.id]=o);
+    (d.objs||[]).forEach(s=>{const o=byId[s.id]; if(o){o.taken=s.taken;o.lit=s.lit;o.open=s.open; if(o.type==="stoneblock"){o.x=s.x;o.y=s.y;o.tx=Math.floor(s.x/TILE);o.ty=Math.floor(s.y/TILE)}}});
+    return true; }catch(e){ return false } }
+function newGame(){ G=freshState(); buildObjects(); saveGame(); }
+/* ---------------- feedback: toasts, achievements, dialogue ---------------- */
+function toast(msg,gold){ const c=$("toast-col"); const d=document.createElement("div"); d.className="toast"+(gold?" gold":""); d.innerHTML=msg;
+  c.appendChild(d); setTimeout(()=>{d.style.opacity="0";d.style.transition="opacity .4s"},2600); setTimeout(()=>d.remove(),3100);
+  while(c.children.length>3)c.firstChild.remove(); }
+function unlockAch(id){ if(!G||G.ach[id])return; G.ach[id]=1; const a=ACHS.find(a=>a.id===id);
+  toast("🏆 Achievement — <b>"+a.name+"</b>",true); AudioSys.sfx("ach"); }
+function checkPuzzleAch(){ if(G.puzzles.brazier&&G.puzzles.stone&&G.puzzles.flame)unlockAch("puzzles"); }
+let dlgQueue=[], dlgCb=null;
+function showDlg(name,lines,cb){ dlgQueue=lines.slice(); dlgCb=cb||null; gameState="dialogue";
+  $("dialogue").classList.add("on"); $("dlg-name").textContent=name; nextDlgLine(); }
+function nextDlgLine(){ const t=dlgQueue.shift();
+  if(t===undefined){ $("dialogue").classList.remove("on"); gameState="play"; const cb=dlgCb; dlgCb=null; if(cb)cb(); return; }
+  $("dlg-text").textContent=t; }
+$("dlg-next").addEventListener("click",()=>{AudioSys.sfx("click");nextDlgLine()});
+/* ---------------- fireflies (energy pickups in dark zones) ---------------- */
+const flies=[];
+function spawnFly(zone){ for(let tries=0;tries<24;tries++){ const tx=clamp(Math.floor(G.px/TILE)+(Math.floor(Math.random()*13)-6),1,MW-2), ty=clamp(Math.floor(G.py/TILE)+(Math.floor(Math.random()*11)-5),1,MH-2);
+    if(!solidTile(tx,ty,false)&&zoneAt(tx,ty).id===zone){ flies.push({x:tx*TILE+24,y:ty*TILE+24,vx:(Math.random()-.5)*22,vy:(Math.random()-.5)*22,ph:Math.random()*6.28}); return; } } }
+/* ---------------- interactions ---------------- */
+function nearestObj(maxD){ let best=null,bd=maxD*maxD;
+  for(const o of objects){ if(o.taken)continue; if(o.type==="npc"&&o.hidden&&!(o.spot==="light"&&G.bridge))continue;
+    if(o.type==="gate"&&G.gateOpen)continue; const d=dist2(G.px,G.py,o.x,o.y); if(d<bd){bd=d;best=o} } return best; }
+function panOf(x){ return clamp((x-G.px)/320,-1,1) }
+function doInteract(){
+  const o=nearestObj(58); if(!o){ return }
+  const pan=panOf(o.x);
+  switch(o.type){
+    case "well": G.energy=G.maxEnergy; G.stats.wells++; AudioSys.sfx("well",pan);
+      toast("🏮 Lantern energy fully restored"); if(G.stats.wells>=5)unlockAch("wells"); saveGame(); break;
+    case "sign": showDlg("🪧 Weathered Sign",[o.text]); break;
+    case "npc": talkTo(o); break;
+    case "brazier": lightBrazier(o,pan); break;
+    case "chest": openChest(o,pan); break;
+    case "shrine": if(!G.upg.vessel){ G.upg.vessel=true; G.maxEnergy=150; G.energy=150; AudioSys.sfx("quest",pan);
+        toast("🔋 <b>Energy Vessel</b> — max lantern energy is now 150!",true); showDlg("🌿 Forest Shrine",["The shrine hums an old, kind tune. Your lantern drinks deep — it can hold far more light now. (+50 max energy)"]); }
+      else showDlg("🌿 Forest Shrine",["The shrine hums softly. Your lantern is already brimming."]); saveGame(); break;
+    case "bridge": if(G.bridge){ showDlg("🌉 The Bridge",["Sturdy and true. Driftwood well spent."]); }
+      else if(G.wood>=6){ G.wood-=6; G.bridge=true; AudioSys.sfx("quest",pan); toast("🌉 <b>The bridge is mended!</b> Lighthouse Point awaits.",true);
+        if(G.qs===1)G.qs=2; saveGame(); }
+      else { AudioSys.sfx("deny",pan); showDlg("🌉 Broken Bridge",["The old bridge sags over the channel. It needs <b>6 driftwood</b> to mend — you carry "+G.wood+". Driftwood washes up along the beaches."]); } break;
+    case "gate": showDlg("🗝 Grotto Gate",["Sealed fast. Beside it, a brass plate waits in the grass — something heavy belongs there."]); break;
+    case "plate": showDlg("🔆 Brass Plate",["A round brass plate, worn smooth. It wants the weight of a great stone."]); break;
+    case "lens": o.taken=true; G.lensTaken=true; AudioSys.sfx("quest",pan);
+      toast("🔆 <b>The Lens!</b> Carry it to the lighthouse door.",true); if(G.qs===5){/* stays until installed */} saveGame(); break;
+    case "crystal": o.taken=true; G.crystalTaken=true; AudioSys.sfx("quest",pan);
+      toast("🔮 <b>The Crystal!</b> Carry it to the lighthouse door.",true); saveGame(); break;
+    case "lhdoor": lighthouseDoor(pan); break;
+  }
+  updateHUD();
+}
+function lightBrazier(o,pan){
+  if(o.lit){ toast("The flame burns steady."); return }
+  if(o.puzzle==="meadow"){ o.lit=true; AudioSys.sfx("flame",pan); burst(o.x,o.y,14,"#e9c46a");
+    const n=objects.filter(b=>b.type==="brazier"&&b.puzzle==="meadow"&&b.lit).length;
+    toast("🔥 Meadow flame lit ("+n+"/3)");
+    if(n===3){ const chest=objects.find(c=>c.type==="chest"&&c.gives==="boots"); if(chest)chest.sealed=false;
+      G.puzzles.brazier=true; AudioSys.sfx("quest"); toast("✨ The sealed chest in the meadow <b>clicks open</b>!",true); checkPuzzleAch(); }
+    saveGame(); return; }
+  if(o.puzzle==="flame"){
+    if(G.stage<3){ showDlg("🔥 Flame Bowl",["The great flame bowls sleep. They will wake when the lighthouse holds its Crystal."]); return }
+    if(o.ord===G.flameStep){ o.lit=true; G.flameStep++; AudioSys.sfx("flame",pan); burst(o.x,o.y,16,"#e9c46a");
+      toast("🔥 Flame "+G.flameStep+"/4 — the order holds…");
+      if(G.flameStep===4){ G.flameDone=true; G.puzzles.flame=true; AudioSys.sfx("quest");
+        toast("✨ <b>All four flames burn in harmony!</b> Offer 20 ✦ at the lighthouse door.",true); checkPuzzleAch(); } }
+    else { objects.filter(b=>b.puzzle==="flame").forEach(b=>b.lit=false); G.flameStep=0; AudioSys.sfx("deny",pan);
+      toast("💨 The flames gutter out — wrong order! Remember: <b>North, East, South, West</b>."); }
+    saveGame(); return; }
+}
+function openChest(o,pan){
+  if(o.open){ toast("The chest is empty — but the memory is warm."); return }
+  if(o.sealed){ AudioSys.sfx("deny",pan); showDlg("🎁 Sealed Chest",["Three flame-marks are carved into the lid. Light the meadow's three braziers to unseal it."]); return }
+  o.open=true; AudioSys.sfx("open",pan); burst(o.x,o.y,18,"#cdb4db");
+  if(o.gives==="boots"){ G.upg.boots=true; $("btn-dash").classList.remove("off");
+    showDlg("🎁 Chest",["Inside, folded in lavender cloth: the <b>Swift Boots</b>! Press Shift or 💨 to dash. Dashing crosses the Wind Gap — and it costs a little lantern energy."]); }
+  if(o.gives==="magnet"){ G.upg.magnet=true;
+    showDlg("🎁 Chest",["A smooth lodestone on a cord: the <b>Light Magnet</b>. Loose shards will now drift toward you as you pass."]); }
+  saveGame();
+}
+function lighthouseDoor(pan){
+  if(G.qs===2){ if(G.stone>=8){ G.stone-=8; G.stage=1; G.qs=3; AudioSys.sfx("quest",pan);
+      toast("🗼 <b>Stage 1 — Foundation raised!</b> The tower stands taller already.",true); saveGame(); }
+    else { AudioSys.sfx("deny",pan); showDlg("🗼 Lighthouse Door",["Keeper Wren's chalk note: “Foundation first, little light. Bring me <b>8 stone</b> — you carry "+G.stone+". Loose stone litters the meadow and cliffs.”"]); } return }
+  if(G.qs===5&&G.lensTaken){ if(G.shards>=10){ G.shards-=10; G.stage=2; G.qs=6; AudioSys.sfx("quest",pan);
+      toast("🗼 <b>Stage 2 — The Lens is set!</b>",true); unlockAch("stage2"); saveGame(); }
+    else { AudioSys.sfx("deny",pan); showDlg("🗼 Lighthouse Door",["The Lens wants an offering of <b>10 ✦ shards</b> to seat it true. You carry "+G.shards+"."]); } return }
+  if(G.qs===6&&G.crystalTaken){ if(G.stone>=6){ G.stone-=6; G.stage=3; G.qs=7; AudioSys.sfx("quest",pan);
+      toast("🗼 <b>Stage 3 — The Crystal sings in its cradle!</b>",true); saveGame(); }
+    else { AudioSys.sfx("deny",pan); showDlg("🗼 Lighthouse Door",["The Crystal's cradle needs <b>6 stone</b> of packing. You carry "+G.stone+"."]); } return }
+  if(G.qs===7){ if(G.flameDone&&G.shards>=20){ G.shards-=20; G.stage=4; G.qs=8; grandFlame(); }
+    else if(!G.flameDone){ showDlg("🗼 Lighthouse Door",["“Last of all, the ceremony: light my four flame bowls in the order the island breathes — <b>North, East, South, West</b> — then bring me 20 ✦.”"]); }
+    else { AudioSys.sfx("deny",pan); showDlg("🗼 Lighthouse Door",["The flames are lit and waiting. The Grand Flame needs <b>20 ✦ shards</b> — you carry "+G.shards+"."]); } return }
+  if(G.qs<2)showDlg("🗼 Lighthouse",["The great door is chalked with a note: “Mend the bridge first, little light. Then we shall talk of stone.”"]);
+  else if(G.stage>=4)showDlg("🗼 The Lighthouse",["It shines. Ships far out at sea are steering by your light tonight."]);
+  else showDlg("🗼 Lighthouse Door",["The tower waits, patient as stone. Follow your current quest — the island will provide."]);
+}
+function grandFlame(){
+  AudioSys.sfx("quest"); burst(G.px,G.py,60,"#e9c46a"); G.ended=true; unlockAch("ending"); saveGame();
+  const mins=Math.floor(G.playTime/60), secs=Math.floor(G.playTime%60);
+  $("ending-stats").innerHTML=
+    `<div class="stat"><span class="n">${G.stats.shardsGot}</span>✦ shards gathered</div>
+     <div class="stat"><span class="n">${G.shells}/5</span>🐚 shells found</div>
+     <div class="stat"><span class="n">${Object.keys(G.ach).length}/${ACHS.length}</span>🏆 achievements</div>
+     <div class="stat"><span class="n">${mins}:${String(secs).padStart(2,"0")}</span>⏱ time</div>`;
+  setTimeout(()=>{ gameState="ending"; $("ending").classList.add("on"); },900);
+}
+function talkTo(o){
+  G.stats.talks++;
+  if(o.who==="temo"){
+    if(G.shells>=3&&!G.upg.lensLook){ G.upg.lensLook=true; AudioSys.sfx("quest");
+      showDlg("Temo the Turtle",["Oh… oh my. Three shells sing in your bag, little light.","Take my old <b>Lens of Clarity</b>. Hold it up, and every Memory Shell on this island will shimmer for you — even the ones still lost."],()=>toast("🔎 <b>Lens of Clarity</b> acquired!",true)); }
+    else if(G.shells>=5)showDlg("Temo the Turtle",["Every shell sings again. I have listened to this island for ninety years, and today… today it sounds young."]);
+    else showDlg("Temo the Turtle",["Slow steps find the most, little light. "+(5-G.shells)+" shells still sleep around the island — one in every corner of it.","The grotto's dark? Your lantern is braver than you think. And the wells — drink deep, they're generous."]);
+    saveGame(); return;
+  }
+  // Keeper Wren
+  const atLight=o.spot==="light";
+  if(G.qs===0&&!atLight){ showDlg("Keeper Wren",["Oh! Oh, thank the tide — a living light. I am Wren, last keeper of this lighthouse.","A year ago the Grand Flame simply… went out. The lens dimmed, the crystal cracked cold, and the island has been holding its breath ever since.","Take my lantern, little light. Restore the tower in four stages — Foundation, Lens, Crystal, Flame — and I will guide you at every step.","First: the bridge to Lighthouse Point is broken. Gather <b>6 driftwood</b> from the beaches and mend it."],
+    ()=>{ G.upg.lantern=true; G.qs=1; AudioSys.sfx("quest"); toast("🏮 <b>Keeper's Lantern</b> acquired!",true); if(G.tut===2)G.tut=3; saveGame(); updateHUD(); }); return }
+  if(G.qs===3&&atLight){ showDlg("Keeper Wren",["Feel that? The tower stands straighter already. Foundation is no small thing.","Now the Grotto, little light — the Lens sleeps in its dark. The gate is sealed, but these old hands remember the trick: a great stone, rolled onto the brass plate.","Take my <b>Stone Gloves</b>. Push the quarry stone true, and the gate will open for you."],
+    ()=>{ G.upg.gloves=true; G.qs=4; AudioSys.sfx("quest"); toast("🧤 <b>Stone Gloves</b> acquired!",true); saveGame(); updateHUD(); }); return }
+  const lines={
+    1:["Driftwood, little light — the beaches are generous after every tide. Six pieces will mend the bridge."],
+    2:["Stone for the foundation — check the meadow's edges and the cliff feet. Eight pieces, carried to my door."],
+    4:["The quarry stone waits just west of the grotto gate. Gloves on, shoulder down, push it onto the brass plate."],
+    5:["The Lens is in the grotto's deepest pool-room, north-east corner. Mind your lantern energy — catch fireflies to feed it."],
+    6:["The Crystal crowns the cliffs — but the Wind Gap bars the way. Swift Boots, a running dash, and courage, little light."],
+    7:["The ceremony, one last time: North, East, South, West — the order the island breathes. Then 20 shards at my door."],
+    8:["You did it, little light. You truly did it. The ships will find their way home now — and so will you, always."]
+  };
+  showDlg("Keeper Wren",lines[G.qs]||["The island provides, little light. Follow your quest."]);
+  saveGame();
+}
+</script>
+<script>
+/* ---------------- particles (pooled) ---------------- */
+const parts=[]; for(let i=0;i<280;i++)parts.push({on:false,x:0,y:0,vx:0,vy:0,life:0,max:1,color:"#fff",size:3});
+function burst(x,y,n,color){ let c=0; for(const p of parts){ if(p.on)continue; p.on=true; p.x=x; p.y=y;
+  const a=Math.random()*6.283, s=30+Math.random()*95; p.vx=Math.cos(a)*s; p.vy=Math.sin(a)*s-34;
+  p.max=p.life=.45+Math.random()*.55; p.color=color; p.size=2+Math.random()*3.2; if(++c>=n)break; } }
+function updateParts(dt){ for(const p of parts){ if(!p.on)continue; p.life-=dt; if(p.life<=0){p.on=false;continue}
+  p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=46*dt; p.vx*=0.98; } }
+/* ---------------- HUD ---------------- */
+function updateHUD(){
+  if(!G)return;
+  $("c-shards").textContent=G.shards; $("c-wood").textContent=G.wood; $("c-stone").textContent=G.stone;
+  $("c-shells").textContent=G.shells+"/5";
+  const pct=clamp(G.energy/G.maxEnergy*100,0,100); $("energy-fill").style.width=pct+"%";
+  $("energy-fill").className=pct<30?"low":""; $("energy-fill").id="energy-fill";
+  $("energy-num").textContent=Math.ceil(G.energy);
+  document.querySelectorAll("#lh-pips .pip").forEach((p,i)=>p.classList.toggle("lit",i<G.stage));
+  const q=QUESTS[G.qs]; $("quest-hint").innerHTML="<b>"+q.t+"</b> — "+q.hint;
+}
+/* ---------------- movement & world update ---------------- */
+let curZone="shore", saveT=0, heavyToastT=0, zoneToastT=null;
+function collide(px,py,dashing){
+  const pts=[[px-11,py+2],[px+11,py+2],[px-11,py+16],[px+11,py+16]];
+  let block=null;
+  for(const [x,y] of pts){ const r=solidAtPx(x,y,dashing); if(r==="block"){block=objects.find(o=>o.type==="stoneblock"&&Math.abs(o.x-x)<32&&Math.abs(o.y-y)<32)||block; if(!block)return true}
+    else if(r)return true; }
+  return block? "block" : false;
+}
+function findBlockNear(px,py){ return objects.find(o=>o.type==="stoneblock"&&Math.abs(o.x-px)<54&&Math.abs(o.y-py)<54) }
+function tryPush(block,dx,dy){
+  if(!G.upg.gloves){ if(heavyToastT<=0){ heavyToastT=2.4; toast("🪨 Far too heavy to budge bare-handed…"); } return false }
+  if(block.slide)return false;
+  const dirx=Math.sign(dx), diry=Math.sign(dy);
+  const ttx=block.tx+dirx, tty=block.ty+diry;
+  if(solidTile(ttx,tty,false))return false;
+  for(const o of objects){ if(o!==block&&!o.taken&&o.tx===ttx&&o.ty===tty&&["chest","npc","shrine","lens","crystal","well","brazier","gate","lhdoor"].includes(o.type))return false }
+  block.slide={fx:block.x,fy:block.y,tx:ttx*TILE+24,ty:tty*TILE+24,t:0,dirx,diry};
+  block.tx=ttx; block.ty=tty; G.stats.pushes++; AudioSys.sfx("push",panOf(block.x)); return true;
+}
+function moveAxis(dx,dy){
+  if(dx===0&&dy===0)return;
+  const nx=G.px+dx, ny=G.py+dy;
+  // you may cross the chasm while dashing — or while already mid-crossing
+  const dashing=G.dashT>0||tileAt(Math.floor(G.px/TILE),Math.floor(G.py/TILE))===T.CHASM;
+  const hit=collide(nx,ny,dashing);
+  if(!hit){ G.px=nx; G.py=ny; return }
+  if(hit==="block"){ const b=findBlockNear(nx,ny); if(b)tryPush(b,dx,dy); }
+}
+function collect(o){
+  const pan=panOf(o.x); o.taken=true;
+  if(o.type==="shard"){ G.shards++; G.stats.shardsGot++; AudioSys.sfx("pickup",pan); burst(o.x,o.y,6,"#ffe9a8");
+    unlockAch("first"); if(G.stats.shardsGot>=40)unlockAch("shards40"); }
+  if(o.type==="wood"){ G.wood++; AudioSys.sfx("wood",pan); toast("🪵 Driftwood +1 ("+G.wood+(G.qs===1?"/6":"")+")"); }
+  if(o.type==="stone"){ G.stone++; AudioSys.sfx("stone",pan); toast("🪨 Stone +1 ("+G.stone+")"); }
+  if(o.type==="shell"){ G.shells++; AudioSys.sfx("quest",pan); burst(o.x,o.y,16,"#f2c6de");
+    toast("🐚 <b>Memory Shell "+G.shells+"/5</b>",true); setTimeout(()=>showDlg("🐚 Memory Shell",[SHELL_LORE[o.zone]||"The shell hums with an old, kind tune."]),350);
+    if(G.shells>=5)unlockAch("shells"); }
+  updateHUD(); saveGame();
+}
+function pushback(){
+  const z=zoneAt(Math.floor(G.px/TILE),Math.floor(G.py/TILE));
+  const anchor=z.id==="grotto"?{x:41*TILE+24,y:32*TILE+24}:{x:26*TILE+24,y:20*TILE+24};
+  $("fade").style.opacity="1";
+  setTimeout(()=>{ G.px=anchor.x; G.py=anchor.y; G.energy=40; flies.length=0;
+    toast("🌑 The dark gently pushes you back… your lantern rekindles."); $("fade").style.opacity="0"; updateHUD(); },460);
+}
+const TUT_TEXT=["Move — WASD / arrow keys, or drag the joystick","Walk into a glowing ✦ light shard to collect it","Talk to Keeper Wren 🏮 by the campfire — press E or tap ✦","Open your bag 🎒 to see your quests and upgrades"];
+function updateTutorial(){
+  const el=$("tutorial");
+  if(!G||G.tut>=4||gameState!=="play"){ el.style.display="none"; return }
+  el.style.display="block"; el.querySelector(".step").textContent="TUTORIAL · "+(G.tut+1)+" / 4";
+  el.querySelector(".txt").textContent=TUT_TEXT[G.tut];
+  if(G.tut===0&&G.moved>60)G.tut=1; else if(G.tut===1&&G.stats.shardsGot>=1)G.tut=2;
+}
+function update(dt){
+  if(!G||gameState!=="play")return;
+  G.playTime+=dt; heavyToastT-=dt; saveT-=dt;
+  if(saveT<=0){ saveT=12; saveGame() }
+  // stone block sliding (carries the player)
+  const block=objects.find(o=>o.type==="stoneblock");
+  if(block&&block.slide){ const s=block.slide; s.t+=dt/0.36; const k=Math.min(1,s.t);
+    const nx=lerp(s.fx,s.tx,k), ny=lerp(s.fy,s.ty,k), ddx=nx-block.x, ddy=ny-block.y;
+    block.x=nx; block.y=ny;
+    if(Math.abs(G.px-(block.x-s.dirx*40))<50&&Math.abs(G.py-(block.y-s.diry*40))<50){ const ox=G.px,oy=G.py; G.px+=ddx; G.py+=ddy;
+      if(collide(G.px,G.py,false)===true){G.px=ox;G.py=oy} }
+    if(k>=1){ block.slide=null;
+      const plate=objects.find(o=>o.type==="plate");
+      if(plate&&block.tx===plate.tx&&block.ty===plate.ty&&!G.gateOpen){ G.gateOpen=true; G.puzzles.stone=true; AudioSys.sfx("quest");
+        toast("🗝 <b>The grotto gate grinds open!</b>",true); if(G.qs===4)G.qs=5; checkPuzzleAch(); updateHUD(); saveGame(); } }
+  } else {
+    const v=inputVec();
+    if(dashQueued){ dashQueued=false;
+      if(G.upg.boots&&G.dashCD<=0&&G.energy>=8&&(v.x||v.y)){ G.dashT=0.26; G.dashCD=0.65; G.energy-=8; G.stats.dashes++; AudioSys.sfx("dash"); burst(G.px,G.py,8,"#bde0f2"); }
+      else if(G.upg.boots&&G.energy<8)toast("🏮 Not enough lantern energy to dash"); }
+    if(G.dashCD>0)G.dashCD-=dt; if(G.dashT>0)G.dashT-=dt;
+    if(v.x||v.y){ const s=(G.dashT>0?462:168)*dt;
+      moveAxis(v.x*s,0); moveAxis(0,v.y*s);
+      if(v.x)G.face=Math.sign(v.x);
+      G.moved+=Math.abs(v.x*s)+Math.abs(v.y*s);
+      if(Math.random()<dt*7)AudioSys.sfx("step");
+    }
+  }
+  if(interactQueued){ interactQueued=false; doInteract() }
+  // pickups
+  for(const o of objects){ if(o.taken)continue;
+    if(o.type==="shard"||o.type==="wood"||o.type==="stone"||o.type==="shell"){
+      if(G.upg.magnet&&o.type==="shard"){ const d2=dist2(G.px,G.py,o.x,o.y);
+        if(d2<115*115&&d2>30*30){ const d=Math.sqrt(d2); o.x+=(G.px-o.x)/d*130*dt; o.y+=(G.py-o.y)/d*130*dt; } }
+      if(dist2(G.px,G.py,o.x,o.y)<27*27)collect(o);
+    } }
+  // zone tracking + energy
+  const z=zoneAt(Math.floor(G.px/TILE),Math.floor(G.py/TILE));
+  if(z.id!==curZone){ curZone=z.id;
+    if(z.id!=="sea"){ if(!G.zones[z.id]){ G.zones[z.id]=1; if(Object.keys(G.zones).length>=6)unlockAch("zones") }
+      const zt=$("zone-toast"); zt.querySelector(".z").textContent=z.name; zt.querySelector(".s").textContent=z.sub; zt.style.opacity="1";
+      clearTimeout(zoneToastT); zoneToastT=setTimeout(()=>zt.style.opacity="0",2300); } }
+  if(z.dark>0){ const rate=z.id==="grotto"?2.6:1.7; G.energy-=rate*dt*(G.upg.lantern?1:1.6);
+    if(G.energy<=0){ G.energy=0; pushback() }
+    if(flies.length<4&&Math.random()<dt*0.8)spawnFly(z.id);
+  } else { G.lastSafe={x:G.px,y:G.py}; if(flies.length)flies.length=0 }
+  for(let i=flies.length-1;i>=0;i--){ const f=flies[i]; f.ph+=dt*3; f.x+=f.vx*dt+Math.sin(f.ph)*14*dt; f.y+=f.vy*dt+Math.cos(f.ph*1.3)*10*dt;
+    if(Math.random()<dt*0.14){f.vx=(Math.random()-.5)*26;f.vy=(Math.random()-.5)*26}
+    if(dist2(G.px,G.py,f.x,f.y)<32*32){ flies.splice(i,1); G.energy=Math.min(G.maxEnergy,G.energy+14);
+      AudioSys.sfx("pickup",panOf(f.x)); burst(f.x,f.y,5,"#fff3a0"); updateHUD(); } }
+  updateParts(dt); updateTutorial();
+  if(Math.floor(G.playTime*2)!==Math.floor((G.playTime-dt)*2))updateHUD();
+}
+</script>
+<script>
+/* ---------------- rendering ---------------- */
+const cv=$("game"), ctx=cv.getContext("2d");
+const darkCv=document.createElement("canvas"), darkCtx=darkCv.getContext("2d");
+let VW=0,VH=0,DPR=1;
+function gfxCaps(){ return settings.gfx==="low"?{pr:1,parts:0.35,beam:false}:settings.gfx==="med"?{pr:1.5,parts:0.65,beam:true}:{pr:2,parts:1,beam:true} }
+function resize(){ const caps=gfxCaps(); DPR=Math.min(window.devicePixelRatio||1,caps.pr);
+  VW=window.innerWidth; VH=window.innerHeight;
+  cv.width=Math.round(VW*DPR); cv.height=Math.round(VH*DPR); darkCv.width=VW; darkCv.height=VH; }
+window.addEventListener("resize",resize); window.addEventListener("orientationchange",()=>setTimeout(resize,120)); resize();
+/* tile sprites */
+function mkSprite(draw){ const c=document.createElement("canvas"); c.width=c.height=TILE; draw(c.getContext("2d")); return c }
+const SPR={};
+(function makeSprites(){
+  const R=mulberry(777);
+  const speckle=(g,n,cols,sz)=>{ for(let i=0;i<n;i++){ g.fillStyle=cols[Math.floor(R()*cols.length)]; const s=(sz||3)*R()+1.5; g.fillRect(R()*46,safeY(R),s,s) } function safeY(r){return r()*46} };
+  SPR.grass=[0,1,2,3].map(v=>mkSprite(g=>{ g.fillStyle="#a7c4a0"; g.fillRect(0,0,48,48);
+    for(let i=0;i<26;i++){ g.fillStyle=R()>.5?"#9ab892":"#b5d0ac"; g.fillRect(R()*46,R()*46,3,3) }
+    if(v===1){ g.fillStyle="#cdb4db"; g.fillRect(10,14,4,4); g.fillStyle="#f2c6de"; g.fillRect(32,30,4,4); g.fillStyle="#fff"; g.fillRect(24,8,3,3) }
+    if(v===2){ g.fillStyle="#8fae86"; for(let i=0;i<5;i++)g.fillRect(6+i*9,36+((i*7)%8),2,7) }
+    if(v===3){ g.fillStyle="#fff3a0"; g.fillRect(38,10,3,3); g.fillStyle="#cdb4db"; g.fillRect(8,38,4,4) } }));
+  SPR.sand=[0,1,2].map(()=>mkSprite(g=>{ g.fillStyle="#f2e3ba"; g.fillRect(0,0,48,48);
+    for(let i=0;i<20;i++){ g.fillStyle=R()>.5?"#ecd9a8":"#f8ecc9"; g.fillRect(R()*46,R()*46,3,2) } }));
+  SPR.forest=mkSprite(g=>{ g.fillStyle="#8cab84"; g.fillRect(0,0,48,48);
+    for(let i=0;i<30;i++){ g.fillStyle=R()>.5?"#7d9c76":"#9dbc95"; g.fillRect(R()*46,R()*46,3,3) }
+    g.fillStyle="#cdb4db"; g.fillRect(14,32,3,3); g.fillStyle="#e5989b"; g.fillRect(34,12,3,3) });
+  SPR.rockf=mkSprite(g=>{ g.fillStyle="#c7c0d6"; g.fillRect(0,0,48,48);
+    for(let i=0;i<14;i++){ g.fillStyle=R()>.5?"#b7afc9":"#d5cfe2"; g.fillRect(R()*44,R()*44,5,3) }
+    g.strokeStyle="#a79dc0"; g.beginPath(); g.moveTo(6,38); g.lineTo(18,30); g.lineTo(26,36); g.stroke() });
+  SPR.grotto=mkSprite(g=>{ g.fillStyle="#6a6486"; g.fillRect(0,0,48,48);
+    for(let i=0;i<16;i++){ g.fillStyle=R()>.5?"#5d5878":"#776f96"; g.fillRect(R()*46,R()*46,4,3) } });
+  SPR.bridge=mkSprite(g=>{ g.fillStyle="#b08968"; g.fillRect(0,0,48,48);
+    g.fillStyle="#9c774f"; for(let i=0;i<4;i++)g.fillRect(0,i*12+10,48,2);
+    g.fillStyle="#7d5f3d"; g.fillRect(3,0,4,48); g.fillRect(41,0,4,48) });
+  SPR.wall=mkSprite(g=>{ g.fillStyle="#9890b8"; g.fillRect(0,0,48,48); g.fillStyle="#aca3c9"; g.fillRect(0,0,48,14);
+    g.fillStyle="#857ca6"; g.fillRect(0,44,48,4); g.fillRect(22,14,3,16); g.fillRect(8,30,3,14); g.fillRect(38,30,3,14) });
+  SPR.chasm=mkSprite(g=>{ g.fillStyle="#38345a"; g.fillRect(0,0,48,48); g.fillStyle="#2c2947"; g.fillRect(6,6,36,36);
+    g.strokeStyle="rgba(189,224,242,.35)"; g.beginPath(); g.moveTo(10,16); g.lineTo(26,16); g.moveTo(20,30); g.lineTo(38,30); g.stroke() });
+  SPR.water=[0,1].map(v=>mkSprite(g=>{ g.fillStyle="#8ecae6"; g.fillRect(0,0,48,48);
+    g.fillStyle="#9fd4ee"; if(v===0)g.fillRect(0,20,48,10); else g.fillRect(0,4,48,8);
+    for(let i=0;i<8;i++){ g.fillStyle="rgba(255,255,255,.35)"; g.fillRect(R()*44,R()*44,5,2) } }));
+})();
+function tileSprite(t,x,y){
+  switch(t){
+    case T.WATER: return SPR.water[(x+y)%2];
+    case T.SAND: return SPR.sand[(x*7+y*13)%3];
+    case T.GRASS: return SPR.grass[(x*5+y*11)%4];
+    case T.FOREST: return SPR.forest;
+    case T.ROCKF: return SPR.rockf;
+    case T.BRIDGE: return SPR.bridge;
+    case T.GROTTO: return SPR.grotto;
+    case T.WALL: return SPR.wall;
+    case T.CHASM: return SPR.chasm;
+    case T.TREE: return (x<=27&&y<=21)?SPR.forest:SPR.grass[(x*5+y*11)%4];
+    case T.ROCK: return SPR.rockf;
+    default: return SPR.grass[0];
+  }
+}
+/* entity painters (all original vector art) */
+function drawTree(g,x,y,t){ const sway=Math.sin(t*1.1+x*0.01)*2;
+  g.fillStyle="rgba(61,64,91,.18)"; g.beginPath(); g.ellipse(x,y+16,17,6,0,0,6.29); g.fill();
+  g.fillStyle="#8a6d4f"; g.fillRect(x-3,y+2,6,15);
+  g.fillStyle="#7ba05b"; g.beginPath(); g.arc(x+sway,y-8,17,0,6.29); g.fill();
+  g.fillStyle="#8fb573"; g.beginPath(); g.arc(x-9+sway,y-2,12,0,6.29); g.arc(x+10+sway,y-3,12,0,6.29); g.fill();
+  g.fillStyle="#a7c4a0"; g.beginPath(); g.arc(x+sway,y-13,9,0,6.29); g.fill();
+  g.fillStyle="#f2c6de"; g.fillRect(x+6+sway,y-12,3,3); g.fillRect(x-11+sway,y-6,3,3); }
+function drawRockD(g,x,y){ g.fillStyle="rgba(61,64,91,.16)"; g.beginPath(); g.ellipse(x,y+10,15,5,0,0,6.29); g.fill();
+  g.fillStyle="#a79dc0"; g.beginPath(); g.moveTo(x-14,y+10); g.lineTo(x-8,y-6); g.lineTo(x+2,y-12); g.lineTo(x+13,y+2); g.lineTo(x+14,y+10); g.closePath(); g.fill();
+  g.fillStyle="#c0b8d6"; g.beginPath(); g.moveTo(x-8,y-6); g.lineTo(x+2,y-12); g.lineTo(x+7,y-2); g.lineTo(x-2,y+1); g.closePath(); g.fill(); }
+function drawPlayer(g,x,y,t){
+  const bob=(Math.abs(inputVec().x)||Math.abs(inputVec().y))&&gameState==="play"?Math.sin(t*13)*2:Math.sin(t*2.2)*1.1;
+  g.fillStyle="rgba(61,64,91,.22)"; g.beginPath(); g.ellipse(x,y+17,13,4.6,0,0,6.29); g.fill();
+  g.fillStyle="#fdf3d8"; g.beginPath(); g.moveTo(x-11,y+16+bob*0.3); g.quadraticCurveTo(x-12,y-6+bob,x,y-9+bob); g.quadraticCurveTo(x+12,y-6+bob,x+11,y+16+bob); g.closePath(); g.fill();
+  g.fillStyle="#cdb4db"; g.beginPath(); g.arc(x,y-8+bob,10.5,Math.PI,0); g.quadraticCurveTo(x+10,y-2+bob,x+6,y-1+bob); g.lineTo(x-6,y-1+bob); g.quadraticCurveTo(x-10,y-2+bob,x-10.5,y-8+bob); g.fill();
+  g.fillStyle="#ffe3c2"; g.beginPath(); g.arc(x,y-5+bob,6.4,0,6.29); g.fill();
+  g.fillStyle="#3d405b"; const fx=G.face*1.6; g.fillRect(x-3.4+fx,y-6+bob,2.1,2.6); g.fillRect(x+1.6+fx,y-6+bob,2.1,2.6);
+  const lx=x+G.face*13, ly=y+3+bob;
+  g.strokeStyle="#8a6d4f"; g.beginPath(); g.moveTo(x+G.face*8,y+1+bob); g.lineTo(lx,ly-4); g.stroke();
+  g.fillStyle="#e9c46a"; g.beginPath(); g.arc(lx,ly,4.6,0,6.29); g.fill();
+  const gl=ctx.createRadialGradient(lx,ly,1,lx,ly,17); gl.addColorStop(0,"rgba(255,233,168,.75)"); gl.addColorStop(1,"rgba(255,233,168,0)");
+  g.fillStyle=gl; g.beginPath(); g.arc(lx,ly,17,0,6.29); g.fill(); }
+function drawKeeper(g,x,y,t){ const fl=Math.sin(t*1.6+x)*3;
+  g.fillStyle="rgba(61,64,91,.15)"; g.beginPath(); g.ellipse(x,y+17,13,4.4,0,0,6.29); g.fill();
+  g.globalAlpha=0.92; g.fillStyle="#b8a9d9"; g.beginPath(); g.moveTo(x-12,y+17); g.quadraticCurveTo(x-13,y-12+fl*0.4,x,y-15+fl*0.4); g.quadraticCurveTo(x+13,y-12+fl*0.4,x+12,y+17); g.closePath(); g.fill();
+  g.fillStyle="#e6dcf5"; g.beginPath(); g.arc(x,y-11+fl*0.4,8,0,6.29); g.fill();
+  g.fillStyle="#3d405b"; g.fillRect(x-3.6,y-12+fl*0.4,2.2,2.8); g.fillRect(x+1.6,y-12+fl*0.4,2.2,2.8);
+  g.fillStyle="#e9c46a"; g.beginPath(); g.arc(x+13,y+2+fl*0.4,4.4,0,6.29); g.fill(); g.globalAlpha=1; }
+function drawTemo(g,x,y,t){ g.fillStyle="rgba(61,64,91,.16)"; g.beginPath(); g.ellipse(x,y+10,17,5,0,0,6.29); g.fill();
+  g.fillStyle="#7ba05b"; g.beginPath(); g.ellipse(x,y+2,16,11,0,0,6.29); g.fill();
+  g.fillStyle="#a7c4a0"; g.beginPath(); g.ellipse(x,y+1,10.5,7,0,0,6.29); g.fill();
+  g.strokeStyle="#6f9464"; g.beginPath(); g.moveTo(x-10,y+1); g.lineTo(x+10,y+1); g.moveTo(x,y-6); g.lineTo(x,y+8); g.stroke();
+  g.fillStyle="#8fae86"; g.beginPath(); g.arc(x+17,y+3,5.4,0,6.29); g.fill();
+  g.fillStyle="#3d405b"; g.fillRect(x+17.6,y+1,1.8,2.2); }
+function drawShard(g,x,y,t){ const p=1+Math.sin(t*3+x*0.05)*0.14, yy=y+Math.sin(t*2+x)*2.4;
+  const gl=g.createRadialGradient(x,yy,1,x,yy,16*p); gl.addColorStop(0,"rgba(255,233,168,.8)"); gl.addColorStop(1,"rgba(255,233,168,0)");
+  g.fillStyle=gl; g.beginPath(); g.arc(x,yy,16*p,0,6.29); g.fill();
+  g.fillStyle="#e9c46a"; g.save(); g.translate(x,yy); g.rotate(Math.PI/4); const s=6.4*p; g.fillRect(-s/2,-s/2,s,s); g.restore();
+  g.fillStyle="#fff3a0"; g.save(); g.translate(x,yy); g.rotate(Math.PI/4); const s2=3.4*p; g.fillRect(-s2/2,-s2/2,s2,s2); g.restore(); }
+function drawSimple(g,o,t){
+  const x=o.x,y=o.y;
+  switch(o.type){
+    case "wood": g.fillStyle="#9c774f"; g.fillRect(x-13,y-2,26,7); g.fillStyle="#b08968"; g.fillRect(x-11,y-8,24,7);
+      g.fillStyle="#d9bc8f"; g.beginPath(); g.arc(x+11,y-4,3.4,0,6.29); g.arc(x-11,y+2,3.4,0,6.29); g.fill(); break;
+    case "stone": g.fillStyle="#a79dc0"; g.beginPath(); g.arc(x-5,y+3,7,0,6.29); g.arc(x+6,y+4,5.6,0,6.29); g.fill();
+      g.fillStyle="#c0b8d6"; g.beginPath(); g.arc(x-6,y+1,3,0,6.29); g.fill(); break;
+    case "shell": { const glow=G.upg.lensLook?(0.6+0.4*Math.sin(t*4)):0.25;
+      const gl=g.createRadialGradient(x,y,1,x,y,18); gl.addColorStop(0,"rgba(242,198,222,"+glow+")"); gl.addColorStop(1,"rgba(242,198,222,0)");
+      g.fillStyle=gl; g.beginPath(); g.arc(x,y,18,0,6.29); g.fill();
+      g.fillStyle="#fdf3d8"; g.beginPath(); g.arc(x,y,8.6,0,6.29); g.fill();
+      g.strokeStyle="#e5989b"; g.beginPath(); g.arc(x,y,5.6,0.6,4.4); g.stroke(); g.beginPath(); g.arc(x,y,2.8,0.6,4.4); g.stroke(); break }
+    case "well": g.fillStyle="#a79dc0"; g.beginPath(); g.ellipse(x,y+6,17,9,0,0,6.29); g.fill();
+      g.fillStyle="#bde0f2"; g.beginPath(); g.ellipse(x,y+4,12,6,0,0,6.29); g.fill();
+      g.fillStyle="rgba(255,233,168,"+(0.5+0.3*Math.sin(t*2.4))+")"; g.beginPath(); g.ellipse(x,y+4,5,2.6,0,0,6.29); g.fill();
+      g.fillStyle="#8a6d4f"; g.fillRect(x-15,y-14,3.4,20); g.fillRect(x+12,y-14,3.4,20); g.fillRect(x-17,y-16,36,4); break;
+    case "sign": g.fillStyle="#8a6d4f"; g.fillRect(x-2.4,y-4,4.8,16);
+      g.fillStyle="#b08968"; g.fillRect(x-13,y-14,26,12); g.fillStyle="#fdf3d8"; g.fillRect(x-9,y-10,18,2); g.fillRect(x-9,y-6,13,2); break;
+    case "brazier": g.fillStyle="#857ca6"; g.beginPath(); g.moveTo(x-11,y+10); g.lineTo(x-8,y-2); g.lineTo(x+8,y-2); g.lineTo(x+11,y+10); g.closePath(); g.fill();
+      g.fillStyle="#6f6690"; g.fillRect(x-12,y-5,24,4.6);
+      if(o.lit){ const f=1+Math.sin(t*11+x)*0.16;
+        g.fillStyle="#e9c46a"; g.beginPath(); g.moveTo(x-6*f,y-4); g.quadraticCurveTo(x,y-22*f,x+6*f,y-4); g.closePath(); g.fill();
+        g.fillStyle="#fff3a0"; g.beginPath(); g.moveTo(x-3*f,y-4); g.quadraticCurveTo(x,y-14*f,x+3*f,y-4); g.closePath(); g.fill();
+        const gl=g.createRadialGradient(x,y-8,2,x,y-8,30); gl.addColorStop(0,"rgba(255,220,130,.4)"); gl.addColorStop(1,"rgba(255,220,130,0)");
+        g.fillStyle=gl; g.beginPath(); g.arc(x,y-8,30,0,6.29); g.fill(); } break;
+    case "chest": g.fillStyle="rgba(61,64,91,.18)"; g.beginPath(); g.ellipse(x,y+11,16,4.6,0,0,6.29); g.fill();
+      g.fillStyle="#8a6d4f"; g.fillRect(x-15,y-4,30,15);
+      g.fillStyle=o.open?"#a3805c":"#9c774f"; g.save(); g.translate(x-15,y-4); if(o.open)g.rotate(-0.7); g.fillRect(0,-8,30,9); g.restore();
+      g.fillStyle="#e9c46a"; g.fillRect(x-2.4,y-4,4.8,7);
+      if(o.sealed){ g.strokeStyle="#cdb4db"; g.lineWidth=2.4; g.beginPath(); g.moveTo(x-13,y-6); g.lineTo(x+13,y+9); g.moveTo(x+13,y-6); g.lineTo(x-13,y+9); g.stroke(); g.lineWidth=1 } break;
+    case "shrine": g.fillStyle="#a79dc0"; g.fillRect(x-16,y-16,6,32); g.fillRect(x+10,y-16,6,32); g.fillRect(x-18,y-20,36,6);
+      g.fillStyle="#cdb4db"; g.save(); g.translate(x,y-4); g.rotate(Math.PI/4); const p=1+Math.sin(t*2.6)*0.1; g.fillRect(-5*p,-5*p,10*p,10*p); g.restore();
+      g.fillStyle="#fff"; g.fillRect(x-1.4,y-6,2.8,2.8); break;
+    case "plate": g.fillStyle="#c9a86a"; g.beginPath(); g.ellipse(x,y+6,15,6.4,0,0,6.29); g.fill();
+      g.fillStyle="#e9c46a"; g.beginPath(); g.ellipse(x,y+5,10,4,0,0,6.29); g.fill(); break;
+    case "stoneblock": g.fillStyle="rgba(61,64,91,.2)"; g.beginPath(); g.ellipse(x,y+17,19,5.6,0,0,6.29); g.fill();
+      g.fillStyle="#9890b8"; g.fillRect(x-17,y-15,34,32); g.fillStyle="#aca3c9"; g.fillRect(x-17,y-15,34,9);
+      g.fillStyle="#857ca6"; g.fillRect(x+4,y+2,10,3); g.fillRect(x-13,y-8,8,3);
+      g.fillStyle="#7ba05b"; g.fillRect(x-17,y-15,12,4); g.fillRect(x+8,y-15,7,3); break;
+    case "gate": if(!G.gateOpen){ g.fillStyle="#6f6690"; g.fillRect(x-22,y-24,44,48);
+      g.fillStyle="#857ca6"; g.fillRect(x-22,y-24,44,8); g.fillStyle="#e9c46a"; g.beginPath(); g.arc(x,y,5,0,6.29); g.fill();
+      g.strokeStyle="#5d5878"; g.beginPath(); g.moveTo(x-22,y-8); g.lineTo(x+22,y-8); g.moveTo(x-22,y+8); g.lineTo(x+22,y+8); g.stroke(); } break;
+    case "lens": g.fillStyle="#a79dc0"; g.fillRect(x-10,y+2,20,10);
+      const gl2=g.createRadialGradient(x,y-6,1,x,y-6,20); gl2.addColorStop(0,"rgba(189,224,242,.85)"); gl2.addColorStop(1,"rgba(189,224,242,0)");
+      g.fillStyle=gl2; g.beginPath(); g.arc(x,y-6,20,0,6.29); g.fill();
+      g.fillStyle="#bde0f2"; g.beginPath(); g.arc(x,y-6,8.4,0,6.29); g.fill(); g.strokeStyle="#fff"; g.beginPath(); g.arc(x,y-6,8.4,-2.4,-1.2); g.stroke(); break;
+    case "crystal": g.fillStyle="#a79dc0"; g.fillRect(x-13,y+4,26,8);
+      g.fillStyle="#cdb4db"; g.beginPath(); g.moveTo(x-9,y+4); g.lineTo(x-4,y-16); g.lineTo(x+1,y+4); g.closePath(); g.fill();
+      g.fillStyle="#b8a9d9"; g.beginPath(); g.moveTo(x+2,y+4); g.lineTo(x+8,y-10); g.lineTo(x+12,y+4); g.closePath(); g.fill();
+      g.fillStyle="#e6dcf5"; g.beginPath(); g.moveTo(x-4,y-16); g.lineTo(x-1,y-4); g.lineTo(x-6,y+2); g.closePath(); g.fill(); break;
+    case "bridge": g.fillStyle="#8a6d4f"; g.fillRect(x-20,y-8,4.6,18); g.fillRect(x+16,y-8,4.6,18);
+      if(!G.bridge){ g.strokeStyle="#b08968"; g.setLineDash([4,4]); g.beginPath(); g.moveTo(x-18,y-6); g.lineTo(x+18,y+2); g.stroke(); g.setLineDash([]) } break;
+  }
+}
+function drawLighthouse(g,t){
+  const x=34*TILE+24-cam.x, base=6*TILE+30-cam.y;
+  if(x<-220||x>VW+220||base<-260||base>VH+120)return {x:34*TILE+24,y:6*TILE+30-128};
+  g.fillStyle="rgba(61,64,91,.2)"; g.beginPath(); g.ellipse(x,base+6,64,13,0,0,6.29); g.fill();
+  // tower
+  g.fillStyle="#fdf8ec"; g.beginPath(); g.moveTo(x-30,base); g.lineTo(x-19,base-118); g.lineTo(x+19,base-118); g.lineTo(x+30,base); g.closePath(); g.fill();
+  g.fillStyle="#cdb4db"; g.beginPath(); g.moveTo(x-26,base-34); g.lineTo(x-23,base-62); g.lineTo(x+23,base-62); g.lineTo(x+26,base-34); g.closePath(); g.fill();
+  g.fillStyle="#b8a9d9"; g.beginPath(); g.moveTo(x-22,base-80); g.lineTo(x-20,base-100); g.lineTo(x+20,base-100); g.lineTo(x+22,base-80); g.closePath(); g.fill();
+  // lamp room
+  g.fillStyle="#3d405b"; g.fillRect(x-15,base-140,30,23);
+  const glow=G.stage===0?0.12:0.3+G.stage*0.17;
+  g.fillStyle="rgba(255,214,110,"+glow+")"; g.fillRect(x-11,base-136,22,15);
+  g.fillStyle="#7d6ba8"; g.beginPath(); g.moveTo(x-19,base-140); g.lineTo(x,base-156); g.lineTo(x+19,base-140); g.closePath(); g.fill();
+  // door + windows
+  g.fillStyle="#8a6d4f"; g.fillRect(x-7,base-24,14,24); g.fillStyle="#e9c46a"; g.fillRect(x+2.6,base-13,2.6,2.6);
+  g.fillStyle="#5aa7c7"; g.fillRect(x-4,base-52,8,10); g.fillRect(x-4,base-92,8,10);
+  if(G.stage>=1){ const gl=g.createRadialGradient(x,base-128,2,x,base-128,26+G.stage*7);
+    gl.addColorStop(0,"rgba(255,233,168,"+(0.35+G.stage*0.13)+")"); gl.addColorStop(1,"rgba(255,233,168,0)");
+    g.fillStyle=gl; g.beginPath(); g.arc(x,base-128,26+G.stage*7,0,6.29); g.fill(); }
+  return {x:34*TILE+24,y:6*TILE+30-128};
+}
+let beamPt={x:0,y:0};
+function render(t){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle="#79b5d6"; ctx.fillRect(0,0,VW,VH);
+  if(!G){ return }
+  cam.x=clamp(G.px-VW/2,0,Math.max(0,WW-VW)); cam.y=clamp(G.py-VH/2,0,Math.max(0,WH-VH));
+  if(WW<VW)cam.x=(WW-VW)/2; if(WH<VH)cam.y=(WH-VH)/2;
+  const x0=Math.max(0,Math.floor(cam.x/TILE)-1), x1=Math.min(MW-1,Math.ceil((cam.x+VW)/TILE)+1);
+  const y0=Math.max(0,Math.floor(cam.y/TILE)-1), y1=Math.min(MH-1,Math.ceil((cam.y+VH)/TILE)+1);
+  // floor
+  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+    let tt=tileAt(tx,ty);
+    if(tt===T.WATER&&G.bridge&&tx>=33&&tx<=34&&ty>=12&&ty<=15)tt=T.BRIDGE;
+    const sx=tx*TILE-cam.x, sy=ty*TILE-cam.y;
+    ctx.drawImage(tileSprite(tt,tx,ty),sx,sy);
+    if(tt===T.WATER){ // animated foam on shore edges + drifting sparkles
+      const hsh=(tx*31+ty*57)%7;
+      if(hsh===0&&tileAt(tx,ty-1)!==T.WATER){ ctx.strokeStyle="rgba(255,255,255,"+(0.35+0.25*Math.sin(t*2+tx))+")";
+        ctx.beginPath(); ctx.moveTo(sx+6,sy+8+Math.sin(t*2+tx*2)*2); ctx.lineTo(sx+42,sy+8+Math.cos(t*1.7+ty)*2); ctx.stroke(); }
+      if((tx*13+ty*29)%11===0){ ctx.fillStyle="rgba(255,255,255,"+(0.25+0.2*Math.sin(t*3+tx*3+ty))+")"; ctx.fillRect(sx+14+((t*9+tx*7)%18),sy+22,6,2) }
+    }
+    if(tt===T.TREE||tt===T.ROCK){ /* drawn in depth pass */ }
+  }
+  // depth-sorted drawables
+  const draws=[];
+  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){ const tt=tileAt(tx,ty);
+    if(tt===T.TREE)draws.push({y:ty*TILE+40,f:()=>drawTree(ctx,tx*TILE+24-cam.x,ty*TILE+24-cam.y,t)});
+    else if(tt===T.ROCK)draws.push({y:ty*TILE+38,f:()=>drawRockD(ctx,tx*TILE+24-cam.x,ty*TILE+26-cam.y)}); }
+  // campfire at the shore camp
+  draws.push({y:45*TILE+40,f:()=>{ const x=33*TILE-cam.x,y=45*TILE+14-cam.y;
+    ctx.fillStyle="#8a6d4f"; ctx.fillRect(x-10,y+8,20,4); ctx.fillRect(x-3,y+4,5,10);
+    const f=1+Math.sin(t*12)*0.18; ctx.fillStyle="#e9c46a"; ctx.beginPath(); ctx.moveTo(x-6*f,y+8); ctx.quadraticCurveTo(x,y-14*f,x+6*f,y+8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#fff3a0"; ctx.beginPath(); ctx.moveTo(x-3*f,y+8); ctx.quadraticCurveTo(x,y-7*f,x+3*f,y+8); ctx.closePath(); ctx.fill(); }});
+  for(const o of objects){ if(o.taken)continue; if(o.x<cam.x-70||o.x>cam.x+VW+70||o.y<cam.y-80||o.y>cam.y+VH+80)continue;
+    if(o.type==="shard"){ draws.push({y:o.y+6,f:()=>drawShard(ctx,o.x-cam.x,o.y-cam.y,t)}); continue }
+    if(o.type==="npc"){ if(o.hidden&&!(o.spot==="light"&&G.bridge))continue;
+      draws.push({y:o.y+16,f:()=>o.who==="keeper"?drawKeeper(ctx,o.x-cam.x,o.y-cam.y,t):drawTemo(ctx,o.x-cam.x,o.y-cam.y,t)}); continue }
+    if(o.type==="lhdoor")continue; // the tower itself is drawn below
+    draws.push({y:o.y+14,f:()=>drawSimple(ctx,{type:o.type,x:o.x-cam.x,y:o.y-cam.y,lit:o.lit,open:o.open,sealed:o.sealed},t)}); }
+  draws.push({y:6*TILE+78,f:()=>{ beamPt=drawLighthouse(ctx,t) }});
+  draws.push({y:G.py+16,f:()=>drawPlayer(ctx,G.px-cam.x,G.py-cam.y,t)});
+  draws.sort((a,b)=>a.y-b.y); for(const d of draws)d.f();
+  // fireflies
+  for(const f of flies){ const x=f.x-cam.x,y=f.y-cam.y; if(x<-20||y<-20||x>VW+20||y>VH+20)continue;
+    const gl=ctx.createRadialGradient(x,y,0.5,x,y,9); gl.addColorStop(0,"rgba(255,243,160,.95)"); gl.addColorStop(1,"rgba(255,243,160,0)");
+    ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(x,y,9,0,6.29); ctx.fill(); ctx.fillStyle="#fffbe0"; ctx.fillRect(x-1,y-1,2,2); }
+  // particles
+  for(const p of parts){ if(!p.on)continue; ctx.globalAlpha=clamp(p.life/p.max,0,1); ctx.fillStyle=p.color;
+    ctx.fillRect(p.x-cam.x-p.size/2,p.y-cam.y-p.size/2,p.size,p.size); }
+  ctx.globalAlpha=1;
+  // interact prompt
+  if(gameState==="play"){ const o=nearestObj(58);
+    if(o&&!["shard","wood","stone","shell"].includes(o.type)){ const x=o.x-cam.x,y=o.y-cam.y-44+Math.sin(t*3)*2.4;
+      ctx.fillStyle="rgba(61,64,91,.85)"; ctx.beginPath(); ctx.roundRect(x-11,y-11,22,22,7); ctx.fill();
+      ctx.fillStyle="#ffe9a8"; ctx.font="bold 13px sans-serif"; ctx.textAlign="center"; ctx.fillText("✦",x,y+4.6); } }
+  // lighthouse beam (after relight)
+  if(G.stage>=4&&gfxCaps().beam){ const sx=beamPt.x-cam.x, sy=beamPt.y-cam.y;
+    for(const off of [0,Math.PI]){ const a=t*0.32+off;
+      const grd=ctx.createLinearGradient(sx,sy,sx+Math.cos(a)*760,sy+Math.sin(a)*760);
+      grd.addColorStop(0,"rgba(255,236,170,.34)"); grd.addColorStop(1,"rgba(255,236,170,0)");
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.moveTo(sx,sy);
+      ctx.lineTo(sx+Math.cos(a-0.16)*760,sy+Math.sin(a-0.16)*760); ctx.lineTo(sx+Math.cos(a+0.16)*760,sy+Math.sin(a+0.16)*760); ctx.closePath(); ctx.fill(); } }
+  // darkness in dim zones
+  const z=zoneAt(Math.floor(G.px/TILE),Math.floor(G.py/TILE));
+  if(z.dark>0){ const dg=darkCtx; dg.setTransform(1,0,0,1,0,0); dg.clearRect(0,0,VW,VH);
+    dg.fillStyle="rgba(26,24,58,"+z.dark+")"; dg.fillRect(0,0,VW,VH);
+    dg.globalCompositeOperation="destination-out";
+    const px=G.px-cam.x, py=G.py-cam.y, rad=G.upg.lantern?168:96;
+    let grd=dg.createRadialGradient(px,py,rad*0.25,px,py,rad); grd.addColorStop(0,"rgba(0,0,0,0.96)"); grd.addColorStop(1,"rgba(0,0,0,0)");
+    dg.fillStyle=grd; dg.beginPath(); dg.arc(px,py,rad,0,6.29); dg.fill();
+    if(settings.gfx!=="low")for(const o of objects){ if(o.taken)continue; if(!(o.lit||o.type==="well"))continue;
+      const ox=o.x-cam.x, oy=o.y-cam.y; if(ox<-90||oy<-90||ox>VW+90||oy>VH+90)continue;
+      grd=dg.createRadialGradient(ox,oy,4,ox,oy,64); grd.addColorStop(0,"rgba(0,0,0,0.8)"); grd.addColorStop(1,"rgba(0,0,0,0)");
+      dg.fillStyle=grd; dg.beginPath(); dg.arc(ox,oy,64,0,6.29); dg.fill(); }
+    dg.globalCompositeOperation="source-over";
+    ctx.drawImage(darkCv,0,0,VW,VH); }
+  drawMinimap(t);
+}
+/* minimap */
+let mmT=0;
+function drawMinimap(t){
+  if(!settings.map||!G){ $("minimap").style.display="none"; return }
+  $("minimap").style.display="block";
+  if(t-mmT<0.25)return; mmT=t;
+  const mc=$("minimap").getContext("2d"); const W2=136,H2=104, sx=W2/MW, sy=H2/MH;
+  mc.clearRect(0,0,W2,H2);
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){ const tt=tileAt(x,y);
+    mc.fillStyle=tt===T.WATER?"#8ecae6":tt===T.GROTTO||tt===T.WALL?"#6a6486":tt===T.FOREST||tt===T.TREE?"#7ba05b":tt===T.ROCKF||tt===T.ROCK?"#b7afc9":tt===T.SAND?"#f2e3ba":"#a7c4a0";
+    mc.fillRect(x*sx,y*sy,sx+0.6,sy+0.6); }
+  mc.fillStyle="#fff"; mc.fillRect(34*sx-1.6,4*sy-1.6,3.4,3.4);
+  if(G.upg.lensLook)for(const o of objects)if(o.type==="shell"&&!o.taken){ mc.fillStyle="#e5989b"; mc.fillRect(o.tx*sx-1.4,o.ty*sy-1.4,3,3) }
+  mc.fillStyle="#3d405b"; mc.beginPath(); mc.arc(G.px/TILE*sx,G.py/TILE*sy,3,0,6.29); mc.fill();
+  mc.fillStyle="#ffe9a8"; mc.beginPath(); mc.arc(G.px/TILE*sx,G.py/TILE*sy,1.7,0,6.29); mc.fill();
+}
+</script>
+<script>
+/* ---------------- UI wiring ---------------- */
+if(!CanvasRenderingContext2D.prototype.roundRect){ CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){ this.rect(x,y,w,h); return this } }
+let overlayFrom="title";
+function showScreen(id){ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on")); if(id)$(id).classList.add("on") }
+function refreshTitle(){ $("btn-continue").disabled=!hasSave(); $("btn-continue").style.opacity=hasSave()?1:.45 }
+function toTitle(){ gameState="title"; saveGame(); $("hud").classList.remove("on"); $("touch-ui").classList.remove("on");
+  $("dialogue").classList.remove("on"); refreshTitle(); showScreen("screen-title") }
+function startPlay(){ showScreen(null); $("hud").classList.add("on"); $("touch-ui").classList.add("on");
+  gameState="play"; $("btn-dash").classList.toggle("off",!G.upg.boots); updateHUD(); updateTutorial();
+  AudioSys.init(); if(settings.music&&!settings.mute)AudioSys.ambient(); }
+$("btn-continue").addEventListener("click",()=>{ AudioSys.sfx("click"); if(loadGame()){ toast("🌅 Welcome back, keeper."); startPlay() } else { newGame(); startPlay() } });
+let newArmed=false;
+$("btn-new").addEventListener("click",()=>{ AudioSys.sfx("click");
+  if(hasSave()&&!newArmed){ newArmed=true; $("btn-new").textContent="⚠ Tap again to erase save & restart"; setTimeout(()=>{newArmed=false;$("btn-new").textContent="✦ New Game"},2600); return }
+  newArmed=false; $("btn-new").textContent="✦ New Game"; localStorage.removeItem(SAVE_KEY); newGame(); startPlay(); toast("✦ A new dawn. The island awaits."); });
+function openBag(){ renderBag(); showScreen("screen-bag"); gameState="bag"; if(G&&G.tut===3){G.tut=4; saveGame()} }
+function renderBag(){
+  $("quest-list").innerHTML=QUESTS.map((q,i)=>{ const st=i<G.qs?"done":i===G.qs?"":"locked";
+    return `<div class="qrow ${st}" style="${i>G.qs?"opacity:.45":""}"><b>${i<G.qs?"✓ ":i===G.qs?"▶ ":"🔒 "}${q.t}</b><span class="qs">${i<=G.qs?q.hint.replace(/<[^>]+>/g,""):"Complete the current quest to reveal."}</span></div>` }).join("");
+  $("inv-grid").innerHTML=UPGS.map(u=>{ const has=G.upg[u.id];
+    return `<div class="item ${has?"":"locked"}"><span class="ic">${u.ic}</span>${u.name}<span class="sub">${has?u.desc:"Not found yet"}</span></div>` }).join("")
+    + `<div class="item"><span class="ic">🐚</span>Memory Shells<span class="sub">${G.shells} of 5 found</span></div>`
+    + `<div class="item"><span class="ic">✦</span>Light Shards<span class="sub">${G.stats.shardsGot} gathered in total</span></div>`;
+}
+function renderAch(){ $("ach-list").innerHTML=ACHS.map(a=>{ const has=G&&G.ach[a.id];
+  return `<div class="arow ${has?"":"locked"}"><span class="ic">${a.ic}</span><span>${a.name}<span class="sub">${a.desc}</span></span></div>` }).join("") }
+$("btn-bag").addEventListener("click",()=>{ AudioSys.sfx("click"); if(gameState==="play")openBag() });
+$("btn-bag-back").addEventListener("click",()=>{ AudioSys.sfx("click"); showScreen(null); gameState="play" });
+$("btn-ach").addEventListener("click",()=>{ AudioSys.sfx("click"); renderAch(); overlayFrom="title"; showScreen("screen-ach") });
+$("btn-ach-back").addEventListener("click",()=>{ AudioSys.sfx("click"); showScreen(overlayFrom==="pause"?"screen-pause":"screen-title"); if(overlayFrom==="title")gameState="title" });
+$("btn-how").addEventListener("click",()=>{ AudioSys.sfx("click"); overlayFrom="title"; showScreen("screen-how") });
+$("btn-pause-how").addEventListener("click",()=>{ AudioSys.sfx("click"); overlayFrom="pause"; showScreen("screen-how") });
+$("btn-how-back").addEventListener("click",()=>{ AudioSys.sfx("click");
+  if(overlayFrom==="pause"){ showScreen("screen-pause") } else if(gameState==="bag"){ showScreen("screen-bag") } else { showScreen("screen-title"); gameState="title" } });
+function syncSettingsUI(){
+  document.querySelectorAll("#seg-gfx button").forEach(b=>b.classList.toggle("sel",b.dataset.g===settings.gfx));
+  $("sw-music").classList.toggle("on",settings.music); $("sw-mute").classList.toggle("on",settings.mute);
+  $("sw-map").classList.toggle("on",settings.map); $("rg-sfx").value=settings.sfx;
+  $("btn-sound").textContent=settings.mute?"🔇":"🔊";
+}
+function openSettings(from){ overlayFrom=from; syncSettingsUI(); showScreen("screen-settings") }
+$("btn-settings").addEventListener("click",()=>{ AudioSys.sfx("click"); openSettings("title") });
+$("btn-pause-settings").addEventListener("click",()=>{ AudioSys.sfx("click"); openSettings("pause") });
+$("btn-settings-back").addEventListener("click",()=>{ AudioSys.sfx("click"); saveSettings();
+  showScreen(overlayFrom==="pause"?"screen-pause":"screen-title"); if(overlayFrom==="title")gameState="title" });
+document.querySelectorAll("#seg-gfx button").forEach(b=>b.addEventListener("click",()=>{ settings.gfx=b.dataset.g; saveSettings(); syncSettingsUI(); resize(); AudioSys.sfx("click") }));
+$("sw-music").addEventListener("click",()=>{ settings.music=!settings.music; saveSettings(); syncSettingsUI();
+  if(!settings.music)AudioSys.stopAmbient(); else { AudioSys.init(); AudioSys.ambient() } });
+$("sw-mute").addEventListener("click",()=>{ settings.mute=!settings.mute; saveSettings(); syncSettingsUI(); AudioSys.setMute(settings.mute) });
+$("sw-map").addEventListener("click",()=>{ settings.map=!settings.map; saveSettings(); syncSettingsUI() });
+$("rg-sfx").addEventListener("input",e=>{ settings.sfx=+e.target.value; saveSettings() });
+$("btn-sound").addEventListener("click",()=>{ settings.mute=!settings.mute; saveSettings(); syncSettingsUI(); AudioSys.setMute(settings.mute) });
+function openPause(){ if(gameState!=="play")return; gameState="pause";
+  const mins=Math.floor(G.playTime/60), secs=Math.floor(G.playTime%60);
+  $("pause-stats").textContent="Lighthouse stage "+G.stage+"/4 · "+G.stats.shardsGot+" shards gathered · "+mins+":"+String(secs).padStart(2,"0")+" played";
+  showScreen("screen-pause"); }
+$("btn-pause").addEventListener("click",()=>{ AudioSys.sfx("click"); openPause() });
+$("btn-resume").addEventListener("click",()=>{ AudioSys.sfx("click"); showScreen(null); gameState="play" });
+$("btn-quit").addEventListener("click",()=>{ AudioSys.sfx("click"); toTitle() });
+$("btn-ending-continue").addEventListener("click",()=>{ AudioSys.sfx("click"); $("ending").classList.remove("on"); gameState="play"; toast("🌅 The light is lit — the island is yours."); });
+window.addEventListener("keydown",e=>{
+  if(e.key==="Escape"||e.key==="p"||e.key==="P"){ if(gameState==="play")openPause();
+    else if(gameState==="pause"){ showScreen(null); gameState="play" }
+    else if(gameState==="bag"){ showScreen(null); gameState="play" } }
+  if((e.key==="i"||e.key==="I"||e.key==="Tab")){ e.preventDefault(); if(gameState==="play")openBag(); else if(gameState==="bag"){ showScreen(null); gameState="play" } }
+});
+/* ---------------- main loop & boot ---------------- */
+let lastT=performance.now();
+function loop(now){ requestAnimationFrame(loop);
+  let dt=(now-lastT)/1000; lastT=now; if(dt>0.05)dt=0.05; if(dt<0)dt=0;
+  timeNow+=dt;
+  if(gameState==="dialogue"&&interactQueued){ interactQueued=false; nextDlgLine() }
+  if(gameState==="title"&&G){ G.px=34*TILE+24+Math.sin(timeNow*0.11)*260; G.py=17*TILE+Math.cos(timeNow*0.07)*120 }
+  update(dt);
+  render(timeNow);
+}
+G=freshState(); buildObjects(); refreshTitle(); showScreen("screen-title"); syncSettingsUI();
+requestAnimationFrame(loop);
+/* debug/testing hooks (used by automated QA) */
+window.LL={ get G(){return G}, get state(){return gameState}, objects:()=>objects, QUESTS, ACHS, UPGS,
+  newGame:()=>{newGame();startPlay()}, startPlay, doInteract, nextDlgLine,
+  teleport:(tx,ty)=>{G.px=tx*TILE+24;G.py=ty*TILE+24}, give:(k,n)=>{G[k]=(G[k]||0)+n;updateHUD()},
+  setQS:n=>{G.qs=n;updateHUD()}, zoneAt, tileAt, solidTile, T, version:"1.0.0" };
+</script>
+</body>
+</html>
